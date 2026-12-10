@@ -8,6 +8,8 @@ use Crater\Http\Requests\DeleteInvoiceRequest;
 use Crater\Http\Resources\InvoiceResource;
 use Crater\Jobs\GenerateInvoicePdfJob;
 use Crater\Models\Invoice;
+use Crater\Services\InventoryService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class InvoicesController extends Controller
@@ -42,11 +44,19 @@ class InvoicesController extends Controller
      * @param  \Illuminate\Http\Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function store(Requests\InvoicesRequest $request)
+    public function store(Requests\InvoicesRequest $request, InventoryService $inventory)
     {
         $this->authorize('create', Invoice::class);
 
-        $invoice = Invoice::createInvoice($request);
+        $invoice = DB::transaction(function () use ($request, $inventory) {
+            $created = Invoice::createInvoice($request);
+
+            if ($request->has('invoiceSend')) {
+                $inventory->issueInvoice($created, $request->user()->id);
+            }
+
+            return $created;
+        });
 
         if ($request->has('invoiceSend')) {
             $invoice->send($request->subject, $request->body);
@@ -77,11 +87,22 @@ class InvoicesController extends Controller
      * @param  Invoice $invoice
      * @return \Illuminate\Http\JsonResponse
      */
-    public function update(Requests\InvoicesRequest $request, Invoice $invoice)
+    public function update(Requests\InvoicesRequest $request, Invoice $invoice, InventoryService $inventory)
     {
         $this->authorize('update', $invoice);
 
-        $invoice = $invoice->updateInvoice($request);
+        $wasStockIssued = (bool) $invoice->stock_issued_at;
+
+        $invoice = DB::transaction(function () use ($request, $invoice, $inventory, $wasStockIssued) {
+            $updated = $invoice->updateInvoice($request);
+
+            if (! is_string($updated) && $wasStockIssued) {
+                $inventory->reverseInvoice($updated, $request->user()->id);
+                $inventory->issueInvoice($updated, $request->user()->id);
+            }
+
+            return $updated;
+        });
 
         if (is_string($invoice)) {
             return respondJson($invoice, $invoice);
