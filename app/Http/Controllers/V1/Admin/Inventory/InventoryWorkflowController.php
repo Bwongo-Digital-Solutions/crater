@@ -3,14 +3,11 @@
 namespace Crater\Http\Controllers\V1\Admin\Inventory;
 
 use Crater\Http\Controllers\Controller;
-use Crater\Models\InventoryBatch;
-use Crater\Models\InventoryMovement;
 use Crater\Models\InventoryWarehouse;
 use Crater\Models\Item;
 use Crater\Services\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use Silber\Bouncer\BouncerFacade;
 
 class InventoryWorkflowController extends Controller
@@ -22,12 +19,14 @@ class InventoryWorkflowController extends Controller
 
     private function companyId(Request $request)
     {
+
         return (int) $request->header('company');
     }
 
     public function suppliers(Request $request)
     {
         $this->authorizeInventory();
+
         return response()->json(['data' => DB::table('inventory_suppliers')->where('company_id', $this->companyId($request))->orderBy('name')->get()]);
     }
 
@@ -45,6 +44,7 @@ class InventoryWorkflowController extends Controller
         $data['company_id'] = $this->companyId($request);
         $data['is_active'] = true;
         $id = DB::table('inventory_suppliers')->insertGetId($data + ['created_at' => now(), 'updated_at' => now()]);
+
         return response()->json(['data' => DB::table('inventory_suppliers')->find($id)], 201);
     }
 
@@ -62,6 +62,7 @@ class InventoryWorkflowController extends Controller
                 ->where('l.purchase_order_id', $order->id)
                 ->select('l.*', 'i.name as item_name')->get();
         }
+
         return response()->json($orders);
     }
 
@@ -100,8 +101,10 @@ class InventoryWorkflowController extends Controller
                     'unit_cost' => $line['unit_cost'] ?? 0, 'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+
             return $id;
         });
+
         return response()->json(['data' => DB::table('inventory_purchase_orders')->where('id', $order)->first()], 201);
     }
 
@@ -111,6 +114,7 @@ class InventoryWorkflowController extends Controller
         $order = DB::table('inventory_purchase_orders')->where('company_id', $this->companyId($request))->where('id', $id)->first();
         abort_unless($order && $order->status === 'draft', 422, 'Only draft purchase orders can be approved.');
         DB::table('inventory_purchase_orders')->where('id', $id)->update(['status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'updated_at' => now()]);
+
         return response()->json(['success' => true]);
     }
 
@@ -175,6 +179,7 @@ class InventoryWorkflowController extends Controller
             $remaining = DB::table('inventory_purchase_order_lines')->where('purchase_order_id', $id)->whereRaw('quantity_received < quantity_ordered')->exists();
             DB::table('inventory_purchase_orders')->where('id', $id)->update(['status' => $remaining ? 'partially_received' : 'received', 'updated_at' => now()]);
         });
+
         return response()->json(['success' => true, 'message' => 'Purchase order receipt posted to stock.']);
     }
 
@@ -193,6 +198,7 @@ class InventoryWorkflowController extends Controller
                 ->where('l.goods_receipt_id', $row->id)
                 ->select('l.*', 'i.name as item_name')->get();
         }
+
         return response()->json($rows);
     }
 
@@ -212,6 +218,7 @@ class InventoryWorkflowController extends Controller
             DB::transaction(function () use ($inventory, $companyId, $item, $data, $request) {
                 $inventory->issue($companyId, $item->id, $data['warehouse_id'], $data['quantity'], 'supplier_return', $request->user()->id, 'supplier_return', null, $data['reason']);
             });
+
             return response()->json(['success' => true, 'message' => 'Supplier return posted as an outbound stock movement.']);
         }
 
@@ -221,6 +228,7 @@ class InventoryWorkflowController extends Controller
             'batch_number' => $data['batch_number'] ?? null, 'expiry_date' => $data['expiry_date'] ?? null,
             'reference' => ucfirst($data['source']).' return: '.$data['reason'],
         ], $request->user()->id, 'return_'.$data['source']);
+
         return response()->json(['data' => $batch], 201);
     }
 
@@ -231,6 +239,7 @@ class InventoryWorkflowController extends Controller
         foreach ($rows as $row) {
             $row->lines = DB::table('inventory_requisition_lines as l')->join('items as i', 'i.id', '=', 'l.item_id')->where('l.requisition_id', $row->id)->select('l.*', 'i.name as item_name')->get();
         }
+
         return response()->json($rows);
     }
 
@@ -262,8 +271,10 @@ class InventoryWorkflowController extends Controller
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+
             return $id;
         });
+
         return response()->json(['data' => DB::table('inventory_requisitions')->find($id)], 201);
     }
 
@@ -273,6 +284,7 @@ class InventoryWorkflowController extends Controller
         $row = DB::table('inventory_requisitions')->where('company_id', $this->companyId($request))->where('id', $id)->first();
         abort_unless($row && $row->status === 'submitted', 422, 'Only submitted requisitions can be approved.');
         DB::table('inventory_requisitions')->where('id', $id)->update(['status' => 'approved', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'updated_at' => now()]);
+
         return response()->json(['success' => true]);
     }
 
@@ -295,6 +307,7 @@ class InventoryWorkflowController extends Controller
             $remaining = DB::table('inventory_requisition_lines')->where('requisition_id', $id)->whereRaw('quantity_issued < quantity_requested')->exists();
             DB::table('inventory_requisitions')->where('id', $id)->update(['status' => $remaining ? 'partially_fulfilled' : 'fulfilled', 'updated_at' => now()]);
         });
+
         return response()->json(['success' => true]);
     }
 
@@ -306,6 +319,7 @@ class InventoryWorkflowController extends Controller
         foreach ($rows as $row) {
             $row->lines = DB::table('inventory_stocktake_lines as l')->join('items as i', 'i.id', '=', 'l.item_id')->where('l.stocktake_id', $row->id)->select('l.*', 'i.name as item_name')->get();
         }
+
         return response()->json($rows);
     }
 
@@ -336,8 +350,10 @@ class InventoryWorkflowController extends Controller
                     'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+
             return $id;
         });
+
         return response()->json(['data' => DB::table('inventory_stocktakes')->find($id)], 201);
     }
 
@@ -363,6 +379,7 @@ class InventoryWorkflowController extends Controller
                 DB::table('inventory_stocktakes')->where('id', $id)->update(['status' => 'counted', 'updated_at' => now()]);
             }
         });
+
         return response()->json(['success' => true]);
     }
 
@@ -384,6 +401,7 @@ class InventoryWorkflowController extends Controller
             }
             DB::table('inventory_stocktakes')->where('id', $id)->update(['status' => 'posted', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'posted_at' => now(), 'updated_at' => now()]);
         });
+
         return response()->json(['success' => true]);
     }
 }
