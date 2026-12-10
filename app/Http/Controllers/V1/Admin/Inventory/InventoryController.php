@@ -149,6 +149,10 @@ class InventoryController extends Controller
             'received_at' => 'nullable|date',
             'supplier_name' => 'nullable|string|max:255',
             'reference' => 'nullable|string|max:255',
+            'delivery_note_number' => 'nullable|string|max:100',
+            'invoice_number' => 'nullable|string|max:100',
+            'accepted_quantity' => 'nullable|numeric|min:0',
+            'inspection_notes' => 'nullable|string|max:1000',
         ]);
 
         $companyId = $this->companyId($request);
@@ -158,11 +162,38 @@ class InventoryController extends Controller
         $warehouse = InventoryWarehouse::where('company_id', $companyId)
             ->where('is_active', true)
             ->findOrFail($data['warehouse_id']);
-
+        $accepted = array_key_exists('accepted_quantity', $data) ? (float) $data['accepted_quantity'] : (float) $data['quantity'];
+        abort_unless($accepted <= (float) $data['quantity'], 422, 'Accepted quantity cannot exceed delivered quantity.');
         $data['company_id'] = $companyId;
-        $batch = $inventory->receive($data, $request->user()->id);
 
-        return response()->json(['data' => $batch], 201);
+        $batch = DB::transaction(function () use ($data, $accepted, $companyId, $warehouse, $item, $inventory, $request) {
+            $receiptId = DB::table('inventory_goods_receipts')->insertGetId([
+                'company_id' => $companyId, 'purchase_order_id' => null, 'warehouse_id' => $warehouse->id,
+                'receipt_number' => 'GRN-TMP-'.uniqid(), 'delivery_note_number' => $data['delivery_note_number'] ?? null,
+                'invoice_number' => $data['invoice_number'] ?? null, 'status' => 'posted',
+                'notes' => $data['inspection_notes'] ?? null, 'received_by' => $request->user()->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $receiptNumber = 'GRN-'.now()->format('Ymd').'-'.str_pad($receiptId, 5, '0', STR_PAD_LEFT);
+            DB::table('inventory_goods_receipts')->where('id', $receiptId)->update(['receipt_number' => $receiptNumber]);
+
+            if ($accepted > 0) {
+                $batch = $inventory->receive($data + ['reference' => $receiptNumber], $request->user()->id, 'receipt');
+            } else {
+                $batch = null;
+            }
+            DB::table('inventory_goods_receipt_lines')->insert([
+                'goods_receipt_id' => $receiptId, 'item_id' => $item->id,
+                'batch_number' => $data['batch_number'] ?? null, 'expiry_date' => $data['expiry_date'] ?? null,
+                'quantity_delivered' => $data['quantity'], 'quantity_accepted' => $accepted,
+                'quantity_rejected' => round((float) $data['quantity'] - $accepted, 3),
+                'unit_cost' => $data['unit_cost'] ?? 0, 'inspection_notes' => $data['inspection_notes'] ?? null,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            return $batch;
+        });
+
+        return response()->json(['data' => $batch, 'goods_receipt_number' => DB::table('inventory_goods_receipts')->where('company_id', $companyId)->orderByDesc('id')->value('receipt_number')], 201);
     }
 
     public function adjust(Request $request, InventoryService $inventory)
