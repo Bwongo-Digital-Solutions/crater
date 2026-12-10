@@ -32,6 +32,7 @@ COPY --chown=1000:1000 docker/uganda-overlay/app/Http/Requests/PaymentRequest.ph
 COPY --chown=1000:1000 config/abilities.php config/abilities.php
 COPY --chown=1000:1000 config/crater.php config/crater.php
 COPY --chown=1000:1000 database/migrations/2026_12_10_000001_create_inventory_tables.php database/migrations/2026_12_10_000001_create_inventory_tables.php
+COPY --chown=1000:1000 database/migrations/2026_12_10_000002_grant_inventory_permissions.php database/migrations/2026_12_10_000002_grant_inventory_permissions.php
 COPY --chown=1000:1000 routes/api.php routes/api.php
 
 # Replace the compiled SPA assets with the build containing the Inventory screen.
