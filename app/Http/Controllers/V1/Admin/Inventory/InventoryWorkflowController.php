@@ -65,7 +65,7 @@ class InventoryWorkflowController extends Controller
                 ->select('l.*', 'i.name as item_name')->get();
         }
 
-        return response()->json($orders);
+        return $request->boolean('all') ? response()->json(['data' => $orders]) : response()->json($orders);
     }
 
     public function storePurchaseOrder(Request $request)
@@ -265,7 +265,7 @@ class InventoryWorkflowController extends Controller
                 ->select('l.*', 'i.name as item_name')->get();
         }
 
-        return response()->json($rows);
+        return $request->boolean('all') ? response()->json(['data' => $rows]) : response()->json($rows);
     }
 
     public function returnStock(Request $request, InventoryService $inventory)
@@ -307,7 +307,7 @@ class InventoryWorkflowController extends Controller
             $row->lines = DB::table('inventory_requisition_lines as l')->join('items as i', 'i.id', '=', 'l.item_id')->where('l.requisition_id', $row->id)->select('l.*', 'i.name as item_name')->get();
         }
 
-        return response()->json($rows);
+        return $request->boolean('all') ? response()->json(['data' => $rows]) : response()->json($rows);
     }
 
     public function storeRequisition(Request $request)
@@ -388,7 +388,7 @@ class InventoryWorkflowController extends Controller
             $row->lines = DB::table('inventory_stocktake_lines as l')->join('items as i', 'i.id', '=', 'l.item_id')->where('l.stocktake_id', $row->id)->select('l.*', 'i.name as item_name')->get();
         }
 
-        return response()->json($rows);
+        return $request->boolean('all') ? response()->json(['data' => $rows]) : response()->json($rows);
     }
 
     public function createStocktake(Request $request)
