@@ -53,6 +53,40 @@ class CreateInventoryWorkflows extends Migration
             $table->foreign('item_id')->references('id')->on('items')->onDelete('restrict');
         });
 
+        Schema::create('inventory_goods_receipts', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('company_id');
+            $table->unsignedInteger('purchase_order_id')->nullable();
+            $table->unsignedInteger('warehouse_id');
+            $table->string('receipt_number', 60);
+            $table->string('delivery_note_number', 100)->nullable();
+            $table->string('invoice_number', 100)->nullable();
+            $table->string('status', 30)->default('posted');
+            $table->text('notes')->nullable();
+            $table->unsignedInteger('received_by')->nullable();
+            $table->timestamps();
+            $table->unique(['company_id', 'receipt_number']);
+            $table->index(['company_id', 'created_at']);
+            $table->foreign('purchase_order_id')->references('id')->on('inventory_purchase_orders')->onDelete('set null');
+            $table->foreign('warehouse_id')->references('id')->on('inventory_warehouses')->onDelete('restrict');
+        });
+
+        Schema::create('inventory_goods_receipt_lines', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('goods_receipt_id');
+            $table->unsignedInteger('item_id');
+            $table->string('batch_number', 100)->nullable();
+            $table->date('expiry_date')->nullable();
+            $table->decimal('quantity_delivered', 15, 3)->default(0);
+            $table->decimal('quantity_accepted', 15, 3)->default(0);
+            $table->decimal('quantity_rejected', 15, 3)->default(0);
+            $table->unsignedBigInteger('unit_cost')->default(0);
+            $table->text('inspection_notes')->nullable();
+            $table->timestamps();
+            $table->foreign('goods_receipt_id')->references('id')->on('inventory_goods_receipts')->onDelete('cascade');
+            $table->foreign('item_id')->references('id')->on('items')->onDelete('restrict');
+        });
+
         Schema::create('inventory_requisitions', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('company_id');
@@ -115,6 +149,8 @@ class CreateInventoryWorkflows extends Migration
     public function down()
     {
         Schema::dropIfExists('inventory_stocktake_lines');
+        Schema::dropIfExists('inventory_goods_receipt_lines');
+        Schema::dropIfExists('inventory_goods_receipts');
         Schema::dropIfExists('inventory_stocktakes');
         Schema::dropIfExists('inventory_requisition_lines');
         Schema::dropIfExists('inventory_requisitions');
