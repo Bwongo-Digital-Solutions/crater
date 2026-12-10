@@ -91,6 +91,29 @@ class InventoryController extends Controller
         ]);
     }
 
+    public function updateItemSettings(Request $request, $itemId)
+    {
+        $this->guardInventory('manage-inventory');
+        $data = $request->validate([
+            'track_stock' => 'required|boolean',
+            'reorder_level' => 'nullable|numeric|min:0',
+            'max_stock_level' => 'nullable|numeric|min:0',
+            'safety_stock' => 'nullable|numeric|min:0',
+            'lead_time_days' => 'nullable|integer|min:0|max:3650',
+            'barcode' => 'nullable|string|max:100',
+        ]);
+        $item = Item::where('company_id', $this->companyId($request))->findOrFail($itemId);
+        $item->track_stock = $data['track_stock'];
+        $item->reorder_level = $data['reorder_level'] ?? 0;
+        $item->max_stock_level = $data['max_stock_level'] ?? 0;
+        $item->safety_stock = $data['safety_stock'] ?? 0;
+        $item->lead_time_days = $data['lead_time_days'] ?? 0;
+        $item->barcode = $data['barcode'] ?? null;
+        $item->save();
+
+        return response()->json(['data' => $item]);
+    }
+
     public function warehouses(Request $request)
     {
         $this->guardInventory();
