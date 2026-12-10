@@ -22,12 +22,12 @@ jobs:
         php-version: ${{ matrix.php }}
         extensions: exif
 
-    - name: Install PHP 7 dependencies
-      run: composer update --no-interaction --no-progress
+    - name: Install locked dependencies
+      run: composer install --prefer-dist --no-interaction --no-progress
       if: "matrix.php < 8"
 
-    - name: Install PHP 8 dependencies
-      run: composer update --ignore-platform-req=php --no-interaction --no-progress
+    - name: Install locked dependencies (PHP 8 compatibility job)
+      run: composer install --ignore-platform-req=php --prefer-dist --no-interaction --no-progress
       if: "matrix.php >= 8"
 
     - name: Check coding style
