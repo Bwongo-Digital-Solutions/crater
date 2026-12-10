@@ -58,6 +58,19 @@
           <div class="p-4 rounded bg-gray-50"><p class="text-sm text-gray-500">Stock-tracked</p><p class="mt-1 text-xl font-semibold">{{ trackedItems.length }}</p></div>
           <div class="p-4 rounded bg-gray-50"><p class="text-sm text-gray-500">Not stock-tracked</p><p class="mt-1 text-xl font-semibold">{{ items.length - trackedItems.length }}</p></div>
         </div>
+        <div v-if="canManageInventory" class="p-4 mt-5 border rounded">
+          <h4 class="mb-3 font-semibold">Inventory settings for a product</h4>
+          <form class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="saveItemSettings">
+            <label class="text-sm xl:col-span-2">Product<select v-model="inventoryItemForm.item_id" required class="w-full mt-1 form-select" @change="selectInventoryItem"><option value="">Select product</option><option v-for="item in items" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+            <label class="flex items-center gap-2 mt-6 text-sm"><input v-model="inventoryItemForm.track_stock" type="checkbox" /> Track stock</label>
+            <label class="text-sm">Barcode<input v-model="inventoryItemForm.barcode" class="w-full mt-1 form-input" /></label>
+            <label class="text-sm">Reorder point<input v-model.number="inventoryItemForm.reorder_level" type="number" min="0" step="0.001" class="w-full mt-1 form-input" /></label>
+            <label class="text-sm">Safety stock<input v-model.number="inventoryItemForm.safety_stock" type="number" min="0" step="0.001" class="w-full mt-1 form-input" /></label>
+            <label class="text-sm">Maximum stock<input v-model.number="inventoryItemForm.max_stock_level" type="number" min="0" step="0.001" class="w-full mt-1 form-input" /></label>
+            <label class="text-sm">Supplier lead time (days)<input v-model.number="inventoryItemForm.lead_time_days" type="number" min="0" class="w-full mt-1 form-input" /></label>
+            <div class="sm:col-span-2 xl:col-span-4"><BaseButton type="submit" :loading="saving" :disabled="!inventoryItemForm.item_id">Save inventory settings</BaseButton></div>
+          </form>
+        </div>
         <div class="mt-5 overflow-x-auto">
           <table class="w-full text-sm text-left"><thead><tr class="text-gray-500 border-b"><th class="py-2">Product</th><th>SKU</th><th>Stock tracking</th><th>Reorder level</th></tr></thead>
             <tbody><tr v-for="item in items" :key="item.id" class="border-b last:border-0"><td class="py-2 font-medium">{{ item.name }}</td><td>{{ item.sku || '—' }}</td><td>{{ item.track_stock ? 'Enabled' : 'Disabled' }}</td><td>{{ item.reorder_level || 0 }}</td></tr>
@@ -294,6 +307,7 @@ const supplierForm = reactive({ name: '', code: '', contact_person: '', phone: '
 const purchaseOrderForm = reactive({ supplier_id: '', item_id: '', quantity_ordered: 1, unit_cost: 0, expected_at: '', notes: '' })
 const requisitionForm = reactive({ warehouse_id: '', department: '', item_id: '', quantity_requested: 1, purpose: '' })
 const returnForm = reactive({ item_id: '', warehouse_id: '', quantity: 1, source: 'department', batch_number: '', expiry_date: '', reason: '' })
+const inventoryItemForm = reactive({ item_id: '', track_stock: false, barcode: '', reorder_level: 0, safety_stock: 0, max_stock_level: 0, lead_time_days: 0 })
 
 const trackedItems = computed(() => items.value.filter((item) => item.track_stock))
 const summaryCards = computed(() => [
@@ -371,6 +385,25 @@ async function adjustStock() {
 
 async function transferStock() {
   await submitRequest('/api/v1/inventory/transfer', transferForm, 'Stock transfer completed.')
+}
+
+function selectInventoryItem() {
+  const item = items.value.find((row) => Number(row.id) === Number(inventoryItemForm.item_id))
+  if (!item) return
+  Object.assign(inventoryItemForm, {
+    track_stock: !!item.track_stock, barcode: item.barcode || '',
+    reorder_level: Number(item.reorder_level || 0), safety_stock: Number(item.safety_stock || 0),
+    max_stock_level: Number(item.max_stock_level || 0), lead_time_days: Number(item.lead_time_days || 0),
+  })
+}
+
+async function saveItemSettings() {
+  if (!inventoryItemForm.item_id) return
+  if (await submitRequest('/api/v1/inventory/items/' + inventoryItemForm.item_id + '/settings', {
+    track_stock: inventoryItemForm.track_stock, barcode: inventoryItemForm.barcode,
+    reorder_level: inventoryItemForm.reorder_level, safety_stock: inventoryItemForm.safety_stock,
+    max_stock_level: inventoryItemForm.max_stock_level, lead_time_days: inventoryItemForm.lead_time_days,
+  }, 'Inventory product settings updated.')) selectInventoryItem()
 }
 
 async function createSupplier() {
