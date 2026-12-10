@@ -223,9 +223,9 @@
         </BaseCard>
       <BaseCard class="p-5">
         <h3 class="mb-3 font-semibold">Completed stock transfers</h3>
-        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">Reference</th><th>Item</th><th>From</th><th>To</th><th>Quantity</th><th>Status</th><th>Date</th></tr></thead><tbody>
-          <tr v-for="transfer in transfers" :key="transfer.id" class="border-b"><td class="py-2">{{ transfer.transfer_number }}</td><td>{{ transfer.item_name }}</td><td>{{ transfer.from_warehouse_name }}</td><td>{{ transfer.to_warehouse_name }}</td><td>{{ transfer.quantity }}</td><td>{{ transfer.status }}</td><td>{{ transfer.created_at }}</td></tr>
-          <tr v-if="!transfers.length"><td colspan="7" class="py-3 text-gray-500">No transfers recorded.</td></tr>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">Reference</th><th>Item</th><th>From</th><th>To</th><th>Quantity</th><th>Status</th><th>Date</th><th>Action</th></tr></thead><tbody>
+          <tr v-for="transfer in transfers" :key="transfer.id" class="border-b"><td class="py-2">{{ transfer.transfer_number }}</td><td>{{ transfer.item_name }}</td><td>{{ transfer.from_warehouse_name }}</td><td>{{ transfer.to_warehouse_name }}</td><td>{{ transfer.quantity }}</td><td>{{ transfer.status }}</td><td>{{ transfer.created_at }}</td><td><button v-if="canManageInventory && transfer.status === 'dispatched'" class="text-primary-600" @click="receiveTransfer(transfer)">Confirm receipt</button><span v-else>—</span></td></tr>
+          <tr v-if="!transfers.length"><td colspan="8" class="py-3 text-gray-500">No transfers recorded.</td></tr>
         </tbody></table></div>
       </BaseCard>
     </section>
@@ -489,6 +489,10 @@ async function approveRequisition(req) {
 async function fulfillRequisition(req) {
   const lines = req.lines.filter((line) => Number(line.quantity_issued) < Number(line.quantity_requested)).map((line) => ({ line_id: line.id, quantity: Number(line.quantity_requested) - Number(line.quantity_issued) }))
   if (lines.length && await submitRequest('/api/v1/inventory/requisitions/' + req.id + '/fulfill', { lines }, 'Approved stock issued to department.')) await loadData()
+}
+
+async function receiveTransfer(transfer) {
+  await submitRequest('/api/v1/inventory/transfers/' + transfer.id + '/receive', {}, 'Transfer receipt confirmed at destination.')
 }
 
 async function returnStock() {
