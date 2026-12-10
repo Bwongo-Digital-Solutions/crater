@@ -349,6 +349,9 @@ const summaryCards = computed(() => [
   { label: 'Stock batches', value: dashboard.value.batch_count || 0 },
   { label: 'Units on hand', value: dashboard.value.stock_units || 0 },
   { label: 'Stock value (company currency)', value: dashboard.value.stock_value || 0 },
+  { label: 'Pending requisitions', value: dashboard.value.pending_requisitions || 0 },
+  { label: 'Open purchase orders', value: dashboard.value.pending_purchase_orders || 0 },
+  { label: 'Transfers in transit', value: dashboard.value.in_transit_transfers || 0 },
 ])
 
 onMounted(loadData)
