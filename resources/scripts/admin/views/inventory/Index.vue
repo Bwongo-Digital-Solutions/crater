@@ -374,11 +374,11 @@ async function loadData() {
   }
 }
 
-async function submitRequest(url, payload, successMessage) {
+async function submitRequest(url, payload, successMessage, method = 'post') {
   saving.value = true
   message.value = ''
   try {
-    await axios.post(url, payload)
+    await axios({ method, url, data: payload })
     message.value = successMessage
     await loadData()
     return true
@@ -426,7 +426,7 @@ async function saveItemSettings() {
     track_stock: inventoryItemForm.track_stock, barcode: inventoryItemForm.barcode,
     reorder_level: inventoryItemForm.reorder_level, safety_stock: inventoryItemForm.safety_stock,
     max_stock_level: inventoryItemForm.max_stock_level, lead_time_days: inventoryItemForm.lead_time_days,
-  }, 'Inventory product settings updated.')) selectInventoryItem()
+  }, 'Inventory product settings updated.', 'put')) selectInventoryItem()
 }
 
 async function createSupplier() {
