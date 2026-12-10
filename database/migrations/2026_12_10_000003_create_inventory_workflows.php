@@ -95,6 +95,27 @@ class CreateInventoryWorkflows extends Migration
             $table->foreign('item_id')->references('id')->on('items')->onDelete('restrict');
         });
 
+        Schema::create('inventory_transfers', function (Blueprint $table) {
+            $table->increments('id');
+            $table->unsignedInteger('company_id');
+            $table->string('transfer_number', 60);
+            $table->unsignedInteger('item_id');
+            $table->unsignedInteger('from_warehouse_id');
+            $table->unsignedInteger('to_warehouse_id');
+            $table->decimal('quantity', 15, 3);
+            $table->string('status', 30)->default('completed');
+            $table->text('notes')->nullable();
+            $table->unsignedInteger('created_by')->nullable();
+            $table->timestamp('dispatched_at')->nullable();
+            $table->timestamp('received_at')->nullable();
+            $table->timestamps();
+            $table->unique(['company_id', 'transfer_number']);
+            $table->index(['company_id', 'created_at']);
+            $table->foreign('item_id')->references('id')->on('items')->onDelete('restrict');
+            $table->foreign('from_warehouse_id')->references('id')->on('inventory_warehouses')->onDelete('restrict');
+            $table->foreign('to_warehouse_id')->references('id')->on('inventory_warehouses')->onDelete('restrict');
+        });
+
         Schema::create('inventory_requisitions', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('company_id');
@@ -165,6 +186,7 @@ class CreateInventoryWorkflows extends Migration
         Schema::dropIfExists('inventory_goods_receipts');
         Schema::dropIfExists('inventory_stocktakes');
         Schema::dropIfExists('inventory_requisition_lines');
+        Schema::dropIfExists('inventory_transfers');
         Schema::dropIfExists('inventory_requisitions');
         Schema::dropIfExists('inventory_purchase_order_lines');
         Schema::dropIfExists('inventory_purchase_orders');
