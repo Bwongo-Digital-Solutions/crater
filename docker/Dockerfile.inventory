@@ -8,8 +8,9 @@ WORKDIR /var/www
 RUN apk add --no-cache nodejs npm
 
 COPY package.json yarn.lock ./
-RUN npm install --global yarn@1.22.22 --no-audit --no-fund \
-    && yarn install --frozen-lockfile --non-interactive
+RUN rm -f package-lock.json \
+    && npm install --global yarn@1.22.22 --no-audit --no-fund \
+    && yarn install --pure-lockfile --non-interactive
 
 COPY vite.config.ts tailwind.config.js postcss.config.js tsconfig.json ./
 COPY resources/scripts/admin/admin-router.js resources/scripts/admin/admin-router.js
