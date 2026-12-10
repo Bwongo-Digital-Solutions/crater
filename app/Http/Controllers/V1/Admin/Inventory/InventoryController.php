@@ -270,16 +270,16 @@ class InventoryController extends Controller
             ], $request->user()->id);
         } else {
             DB::transaction(function () use ($inventory, $data, $companyId, $request, $item) {
-                $inventory->issue(
+                $inventory->adjustOut(
                     $companyId,
                     $item->id,
                     $data['warehouse_id'],
                     $data['quantity'],
-                    'adjustment_out',
                     $request->user()->id,
                     'adjustment',
                     null,
-                    $data['reason']
+                    $data['reason'],
+                    'adjustment_out'
                 );
             });
         }
