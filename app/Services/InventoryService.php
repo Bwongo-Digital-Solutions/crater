@@ -232,6 +232,11 @@ class InventoryService
                 ->where('reference_id', $invoice->id)
                 ->where('type', 'invoice_issue')
                 ->where('direction', 'OUT')
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('inventory_movements as reversals')
+                        ->whereColumn('reversals.reverses_movement_id', 'inventory_movements.id');
+                })
                 ->get();
 
             foreach ($issues as $issue) {
@@ -260,6 +265,7 @@ class InventoryService
                     'quantity' => $issue->quantity,
                     'reference_type' => 'invoice',
                     'reference_id' => $invoice->id,
+                    'reverses_movement_id' => $issue->id,
                     'notes' => 'Reversal of invoice '.$invoice->invoice_number,
                     'created_by' => $userId,
                 ]);
