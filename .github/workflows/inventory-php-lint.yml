@@ -41,6 +41,7 @@ jobs:
           config/abilities.php
           config/crater.php
           database/migrations/2026_12_10_000001_create_inventory_tables.php
+          database/migrations/2026_12_10_000002_grant_inventory_permissions.php
           routes/api.php
           docker/uganda-overlay/app/Models/Company.php
           docker/uganda-overlay/app/Http/Requests/InvoicesRequest.php
