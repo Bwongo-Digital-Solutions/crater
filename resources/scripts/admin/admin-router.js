@@ -61,6 +61,9 @@ const RolesSettings = () =>
 const ItemsIndex = () => import('@/scripts/admin/views/items/Index.vue')
 const ItemCreate = () => import('@/scripts/admin/views/items/Create.vue')
 
+// Inventory
+const InventoryIndex = () => import('@/scripts/admin/views/inventory/Index.vue')
+
 // Expenses
 const ExpensesIndex = () => import('@/scripts/admin/views/expenses/Index.vue')
 const ExpenseCreate = () => import('@/scripts/admin/views/expenses/Create.vue')
@@ -347,6 +350,14 @@ export default [
         name: 'items.edit',
         meta: { ability: abilities.EDIT_ITEM },
         component: ItemCreate,
+      },
+
+      // Inventory
+      {
+        path: 'inventory',
+        name: 'inventory.index',
+        meta: { ability: abilities.VIEW_INVENTORY },
+        component: InventoryIndex,
       },
 
       // Expenses
