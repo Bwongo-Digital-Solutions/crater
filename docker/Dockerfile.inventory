@@ -9,7 +9,7 @@ COPY resources ./resources
 COPY vite.config.ts tailwind.config.js postcss.config.js tsconfig.json ./
 RUN npm run build
 
-FROM bahmni/crater-php:1.0.0-uganda1
+FROM bahmni/crater-php:1.0.0
 
 USER root
 WORKDIR /var/www
@@ -25,6 +25,10 @@ COPY --chown=1000:1000 app/Models/InventoryMovement.php app/Models/InventoryMove
 COPY --chown=1000:1000 app/Models/InventoryWarehouse.php app/Models/InventoryWarehouse.php
 COPY --chown=1000:1000 app/Models/Item.php app/Models/Item.php
 COPY --chown=1000:1000 app/Services/InventoryService.php app/Services/InventoryService.php
+COPY --chown=1000:1000 docker/uganda-overlay/app/Models/Company.php app/Models/Company.php
+COPY --chown=1000:1000 docker/uganda-overlay/database/seeders/CurrenciesTableSeeder.php database/seeders/CurrenciesTableSeeder.php
+COPY --chown=1000:1000 docker/uganda-overlay/app/Http/Requests/InvoicesRequest.php app/Http/Requests/InvoicesRequest.php
+COPY --chown=1000:1000 docker/uganda-overlay/app/Http/Requests/PaymentRequest.php app/Http/Requests/PaymentRequest.php
 COPY --chown=1000:1000 config/abilities.php config/abilities.php
 COPY --chown=1000:1000 config/crater.php config/crater.php
 COPY --chown=1000:1000 database/migrations/2026_12_10_000001_create_inventory_tables.php database/migrations/2026_12_10_000001_create_inventory_tables.php
