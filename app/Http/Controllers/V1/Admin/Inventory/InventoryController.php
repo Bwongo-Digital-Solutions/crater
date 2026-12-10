@@ -178,7 +178,7 @@ class InventoryController extends Controller
             DB::table('inventory_goods_receipts')->where('id', $receiptId)->update(['receipt_number' => $receiptNumber]);
 
             if ($accepted > 0) {
-                $batch = $inventory->receive($data + ['reference' => $receiptNumber], $request->user()->id, 'receipt');
+                $batch = $inventory->receive(array_merge($data, ['reference' => $receiptNumber]), $request->user()->id, 'receipt');
             } else {
                 $batch = null;
             }
