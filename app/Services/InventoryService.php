@@ -13,7 +13,7 @@ class InventoryService
 {
     public function receive(array $data, $userId, $movementType = 'receipt')
     {
-        return DB::transaction(function () use ($data, $userId) {
+        return DB::transaction(function () use ($data, $userId, $movementType) {
             $batch = InventoryBatch::create([
                 'company_id' => $data['company_id'],
                 'item_id' => $data['item_id'],
