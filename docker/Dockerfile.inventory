@@ -1,18 +1,36 @@
-FROM node:16-alpine AS frontend
+FROM bahmni/crater-php:1.0.0 AS frontend-build
 
-WORKDIR /build
+USER root
+WORKDIR /var/www
+
+# The legacy Vite config calls "php artisan vite:config", so build assets in
+# the Crater PHP image where PHP, Composer dependencies, and artisan exist.
+RUN apt-get update \
+    && apt-get install -y curl ca-certificates gnupg \
+    && curl -fsSL https://deb.nodesource.com/setup_16.x | bash - \
+    && apt-get install -y nodejs \
+    && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
 RUN npm install --legacy-peer-deps --no-audit --no-fund
 
-COPY resources ./resources
 COPY vite.config.ts tailwind.config.js postcss.config.js tsconfig.json ./
+COPY resources/scripts/admin/admin-router.js resources/scripts/admin/admin-router.js
+COPY resources/scripts/admin/stub/abilities.js resources/scripts/admin/stub/abilities.js
+COPY resources/scripts/admin/stores/item.js resources/scripts/admin/stores/item.js
+COPY resources/scripts/admin/views/items/Create.vue resources/scripts/admin/views/items/Create.vue
+COPY resources/scripts/admin/views/inventory/Index.vue resources/scripts/admin/views/inventory/Index.vue
+COPY resources/scripts/locales/en.json resources/scripts/locales/en.json
+
 RUN npm run build
 
 FROM bahmni/crater-php:1.0.0
 
 USER root
 WORKDIR /var/www
+
+# Use the SPA bundle built with the Crater PHP/Vite configuration.
+COPY --from=frontend-build --chown=1000:1000 /var/www/public/build /var/www/public/build
 
 # Inventory API, data model, migrations, and invoice stock-issue integration.
 COPY --chown=1000:1000 app/Http/Controllers/V1/Admin/Inventory/InventoryController.php app/Http/Controllers/V1/Admin/Inventory/InventoryController.php
@@ -25,18 +43,24 @@ COPY --chown=1000:1000 app/Models/InventoryMovement.php app/Models/InventoryMove
 COPY --chown=1000:1000 app/Models/InventoryWarehouse.php app/Models/InventoryWarehouse.php
 COPY --chown=1000:1000 app/Models/Item.php app/Models/Item.php
 COPY --chown=1000:1000 app/Services/InventoryService.php app/Services/InventoryService.php
-COPY --chown=1000:1000 docker/uganda-overlay/app/Models/Company.php app/Models/Company.php
-COPY --chown=1000:1000 docker/uganda-overlay/database/seeders/CurrenciesTableSeeder.php database/seeders/CurrenciesTableSeeder.php
-COPY --chown=1000:1000 docker/uganda-overlay/app/Http/Requests/InvoicesRequest.php app/Http/Requests/InvoicesRequest.php
-COPY --chown=1000:1000 docker/uganda-overlay/app/Http/Requests/PaymentRequest.php app/Http/Requests/PaymentRequest.php
 COPY --chown=1000:1000 config/abilities.php config/abilities.php
 COPY --chown=1000:1000 config/crater.php config/crater.php
 COPY --chown=1000:1000 database/migrations/2026_12_10_000001_create_inventory_tables.php database/migrations/2026_12_10_000001_create_inventory_tables.php
 COPY --chown=1000:1000 database/migrations/2026_12_10_000002_grant_inventory_permissions.php database/migrations/2026_12_10_000002_grant_inventory_permissions.php
 COPY --chown=1000:1000 routes/api.php routes/api.php
 
-# Replace the compiled SPA assets with the build containing the Inventory screen.
-COPY --from=frontend --chown=1000:1000 /build/public/build /var/www/public/build
+# Reapply Uganda-specific currency behavior on top of the public Crater base.
+COPY --chown=1000:1000 docker/uganda-overlay/app/Models/Company.php app/Models/Company.php
+COPY --chown=1000:1000 docker/uganda-overlay/database/seeders/CurrenciesTableSeeder.php database/seeders/CurrenciesTableSeeder.php
+COPY --chown=1000:1000 docker/uganda-overlay/app/Http/Requests/InvoicesRequest.php app/Http/Requests/InvoicesRequest.php
+COPY --chown=1000:1000 docker/uganda-overlay/app/Http/Requests/PaymentRequest.php app/Http/Requests/PaymentRequest.php
+
+# Keep the deployed source tree aligned with the compiled inventory frontend.
+COPY --chown=1000:1000 resources/scripts/admin/admin-router.js resources/scripts/admin/admin-router.js
+COPY --chown=1000:1000 resources/scripts/admin/stub/abilities.js resources/scripts/admin/stub/abilities.js
+COPY --chown=1000:1000 resources/scripts/admin/stores/item.js resources/scripts/admin/stores/item.js
+COPY --chown=1000:1000 resources/scripts/admin/views/items/Create.vue resources/scripts/admin/views/items/Create.vue
+COPY --chown=1000:1000 resources/scripts/admin/views/inventory/Index.vue resources/scripts/admin/views/inventory/Index.vue
+COPY --chown=1000:1000 resources/scripts/locales/en.json resources/scripts/locales/en.json
 
 RUN php artisan config:clear && php artisan route:clear
-
