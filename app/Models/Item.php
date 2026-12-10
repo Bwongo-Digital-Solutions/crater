@@ -15,6 +15,8 @@ class Item extends Model
 
     protected $casts = [
         'price' => 'integer',
+        'track_stock' => 'boolean',
+        'reorder_level' => 'decimal:3',
     ];
 
     protected $appends = [
