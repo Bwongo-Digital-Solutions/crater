@@ -215,7 +215,7 @@ class InventoryWorkflowController extends Controller
         InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->findOrFail($data['warehouse_id']);
         if ($data['source'] === 'supplier') {
             DB::transaction(function () use ($inventory, $companyId, $item, $data, $request) {
-                $inventory->issue($companyId, $item->id, $data['warehouse_id'], $data['quantity'], 'supplier_return', $request->user()->id, 'supplier_return', null, $data['reason']);
+                $inventory->adjustOut($companyId, $item->id, $data['warehouse_id'], $data['quantity'], $request->user()->id, 'supplier_return', null, $data['reason'], 'supplier_return');
             });
 
             return response()->json(['success' => true, 'message' => 'Supplier return posted as an outbound stock movement.']);
