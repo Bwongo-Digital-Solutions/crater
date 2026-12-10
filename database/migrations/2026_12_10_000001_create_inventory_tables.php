@@ -54,12 +54,14 @@ class CreateInventoryTables extends Migration
             $table->unsignedInteger('reference_id')->nullable();
             $table->text('notes')->nullable();
             $table->unsignedInteger('created_by')->nullable();
+            $table->unsignedInteger('reverses_movement_id')->nullable()->unique();
             $table->timestamps();
             $table->index(['company_id', 'created_at']);
             $table->index(['reference_type', 'reference_id']);
             $table->foreign('item_id')->references('id')->on('items')->onDelete('restrict');
             $table->foreign('warehouse_id')->references('id')->on('inventory_warehouses')->onDelete('restrict');
             $table->foreign('batch_id')->references('id')->on('inventory_batches')->onDelete('set null');
+            $table->foreign('reverses_movement_id')->references('id')->on('inventory_movements')->onDelete('set null');
         });
 
         Schema::table('items', function (Blueprint $table) {
