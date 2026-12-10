@@ -16,7 +16,7 @@ class InventoryController extends Controller
 {
     private function guardInventory($ability = 'view-inventory')
     {
-        abort_unless(BouncerFacade::can($ability), 403);
+        abort_unless(BouncerFacade::can($ability, InventoryWarehouse::class), 403);
     }
 
     private function companyId(Request $request)
@@ -35,6 +35,10 @@ class InventoryController extends Controller
         foreach ($trackedItems as $item) {
             $onHand = (float) InventoryBatch::where('company_id', $companyId)
                 ->where('item_id', $item->id)
+                ->where(function ($query) {
+                    $query->whereNull('expiry_date')
+                        ->orWhereDate('expiry_date', '>=', now()->toDateString());
+                })
                 ->sum('quantity_on_hand');
 
             if ($onHand <= (float) $item->reorder_level) {
@@ -138,7 +142,7 @@ class InventoryController extends Controller
             'quantity' => 'required|numeric|min:0.001',
             'unit_cost' => 'nullable|integer|min:0',
             'batch_number' => 'nullable|string|max:100',
-            'expiry_date' => 'nullable|date',
+            'expiry_date' => 'nullable|date|after_or_equal:today',
             'received_at' => 'nullable|date',
             'supplier_name' => 'nullable|string|max:255',
             'reference' => 'nullable|string|max:255',
