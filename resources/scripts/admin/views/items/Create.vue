@@ -44,6 +44,28 @@
             />
           </BaseInputGroup>
 
+          <BaseInputGroup label="Track stock" :content-loading="isFetchingInitialData">
+            <BaseCheckbox
+              v-model="itemStore.currentItem.track_stock"
+              :content-loading="isFetchingInitialData"
+              variant="primary"
+            />
+          </BaseInputGroup>
+
+          <BaseInputGroup
+            v-if="itemStore.currentItem.track_stock"
+            label="Reorder level"
+            :content-loading="isFetchingInitialData"
+          >
+            <BaseInput
+              v-model.number="itemStore.currentItem.reorder_level"
+              type="number"
+              min="0"
+              step="0.001"
+              :content-loading="isFetchingInitialData"
+            />
+          </BaseInputGroup>
+
           <BaseInputGroup
             :content-loading="isFetchingInitialData"
             :label="$t('items.unit')"
