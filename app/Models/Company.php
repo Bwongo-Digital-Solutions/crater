@@ -325,6 +325,10 @@ class Company extends Model implements HasMedia
             $this->estimates()->delete();
         }
 
+        InventoryMovement::where('company_id', $this->id)->delete();
+        InventoryBatch::where('company_id', $this->id)->delete();
+        InventoryWarehouse::where('company_id', $this->id)->delete();
+
         if ($this->items()->exists()) {
             $this->items()->delete();
         }
