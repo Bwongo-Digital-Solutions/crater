@@ -21,7 +21,6 @@ class InventoryController extends Controller
 
     private function companyId(Request $request)
     {
-
         return (int) $request->header('company');
     }
 
