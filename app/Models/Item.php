@@ -17,6 +17,9 @@ class Item extends Model
         'price' => 'integer',
         'track_stock' => 'boolean',
         'reorder_level' => 'decimal:3',
+        'max_stock_level' => 'decimal:3',
+        'safety_stock' => 'decimal:3',
+        'lead_time_days' => 'integer',
     ];
 
     protected $appends = [
