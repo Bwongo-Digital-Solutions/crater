@@ -178,6 +178,45 @@ class InventoryWorkflowController extends Controller
         return response()->json(['success' => true, 'message' => 'Purchase order receipt posted to stock.']);
     }
 
+    public function goodsReceipts(Request $request)
+    {
+        $this->authorizeInventory();
+        $rows = DB::table('inventory_goods_receipts as grn')
+            ->leftJoin('inventory_purchase_orders as po', 'po.id', '=', 'grn.purchase_order_id')
+            ->join('inventory_warehouses as w', 'w.id', '=', 'grn.warehouse_id')
+            ->where('grn.company_id', $this->companyId($request))
+            ->select('grn.*', 'po.order_number', 'w.name as warehouse_name')
+            ->orderByDesc('grn.id')->paginate(25);
+        foreach ($rows as $row) {
+            $row->lines = DB::table('inventory_goods_receipt_lines as l')
+                ->join('items as i', 'i.id', '=', 'l.item_id')
+                ->where('l.goods_receipt_id', $row->id)
+                ->select('l.*', 'i.name as item_name')->get();
+        }
+        return response()->json($rows);
+    }
+
+    public function returnStock(Request $request, InventoryService $inventory)
+    {
+        $this->authorizeInventory(true);
+        $data = $request->validate([
+            'item_id' => 'required|integer', 'warehouse_id' => 'required|integer',
+            'quantity' => 'required|numeric|min:0.001', 'batch_number' => 'nullable|string|max:100',
+            'expiry_date' => 'nullable|date', 'unit_cost' => 'nullable|integer|min:0',
+            'source' => 'required|string|in:department,patient,supplier', 'reason' => 'required|string|max:255',
+        ]);
+        $companyId = $this->companyId($request);
+        $item = Item::where('company_id', $companyId)->where('track_stock', true)->findOrFail($data['item_id']);
+        InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->findOrFail($data['warehouse_id']);
+        $batch = $inventory->receive([
+            'company_id' => $companyId, 'item_id' => $item->id, 'warehouse_id' => $data['warehouse_id'],
+            'quantity' => $data['quantity'], 'unit_cost' => $data['unit_cost'] ?? 0,
+            'batch_number' => $data['batch_number'] ?? null, 'expiry_date' => $data['expiry_date'] ?? null,
+            'reference' => ucfirst($data['source']).' return: '.$data['reason'],
+        ], $request->user()->id, 'return_'.$data['source']);
+        return response()->json(['data' => $batch], 201);
+    }
+
     public function requisitions(Request $request)
     {
         $this->authorizeInventory();
@@ -277,8 +316,12 @@ class InventoryWorkflowController extends Controller
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             DB::table('inventory_stocktakes')->where('id', $id)->update(['stocktake_number' => 'STK-'.now()->format('Ymd').'-'.str_pad($id, 5, '0', STR_PAD_LEFT)]);
-            $items = InventoryBatch::where('company_id', $companyId)->where('warehouse_id', $warehouse->id)
-                ->select('item_id', DB::raw('SUM(quantity_on_hand) as expected'))->groupBy('item_id')->get();
+            $items = Item::where('company_id', $companyId)->where('track_stock', true)
+                ->leftJoin('inventory_batches as b', function ($join) use ($warehouse) {
+                    $join->on('b.item_id', '=', 'items.id')->where('b.warehouse_id', '=', $warehouse->id);
+                })
+                ->select('items.id as item_id', DB::raw('COALESCE(SUM(b.quantity_on_hand), 0) as expected'))
+                ->groupBy('items.id')->get();
             foreach ($items as $item) {
                 DB::table('inventory_stocktake_lines')->insert([
                     'stocktake_id' => $id, 'item_id' => $item->item_id,
