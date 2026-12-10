@@ -40,6 +40,7 @@ use Crater\Http\Controllers\V1\Admin\General\SearchController;
 use Crater\Http\Controllers\V1\Admin\General\SearchUsersController;
 use Crater\Http\Controllers\V1\Admin\General\TimezonesController;
 use Crater\Http\Controllers\V1\Admin\Inventory\InventoryController;
+use Crater\Http\Controllers\V1\Admin\Inventory\InventoryWorkflowController;
 use Crater\Http\Controllers\V1\Admin\Invoice\ChangeInvoiceStatusController;
 use Crater\Http\Controllers\V1\Admin\Invoice\CloneInvoiceController;
 use Crater\Http\Controllers\V1\Admin\Invoice\InvoicesController;
@@ -263,6 +264,7 @@ Route::prefix('/v1')->group(function () {
             Route::resource('units', UnitsController::class);
             // Inventory and stock management
             Route::get('/inventory/dashboard', [InventoryController::class, 'dashboard']);
+            Route::put('/inventory/items/{itemId}/settings', [InventoryController::class, 'updateItemSettings']);
             Route::get('/inventory/warehouses', [InventoryController::class, 'warehouses']);
             Route::post('/inventory/warehouses', [InventoryController::class, 'storeWarehouse']);
             Route::get('/inventory/batches', [InventoryController::class, 'batches']);
@@ -270,6 +272,25 @@ Route::prefix('/v1')->group(function () {
             Route::post('/inventory/adjust', [InventoryController::class, 'adjust']);
             Route::post('/inventory/transfer', [InventoryController::class, 'transfer']);
             Route::get('/inventory/movements', [InventoryController::class, 'movements']);
+            Route::get('/inventory/reports', [InventoryController::class, 'reports']);
+
+            // Inventory procurement, requisitions and stocktaking workflows
+            Route::get('/inventory/suppliers', [InventoryWorkflowController::class, 'suppliers']);
+            Route::post('/inventory/suppliers', [InventoryWorkflowController::class, 'storeSupplier']);
+            Route::get('/inventory/purchase-orders', [InventoryWorkflowController::class, 'purchaseOrders']);
+            Route::post('/inventory/purchase-orders', [InventoryWorkflowController::class, 'storePurchaseOrder']);
+            Route::post('/inventory/purchase-orders/{id}/approve', [InventoryWorkflowController::class, 'approvePurchaseOrder']);
+            Route::post('/inventory/purchase-orders/{id}/receive', [InventoryWorkflowController::class, 'receivePurchaseOrder']);
+            Route::get('/inventory/goods-receipts', [InventoryWorkflowController::class, 'goodsReceipts']);
+            Route::post('/inventory/returns', [InventoryWorkflowController::class, 'returnStock']);
+            Route::get('/inventory/requisitions', [InventoryWorkflowController::class, 'requisitions']);
+            Route::post('/inventory/requisitions', [InventoryWorkflowController::class, 'storeRequisition']);
+            Route::post('/inventory/requisitions/{id}/approve', [InventoryWorkflowController::class, 'approveRequisition']);
+            Route::post('/inventory/requisitions/{id}/fulfill', [InventoryWorkflowController::class, 'fulfillRequisition']);
+            Route::get('/inventory/stocktakes', [InventoryWorkflowController::class, 'stocktakes']);
+            Route::post('/inventory/stocktakes', [InventoryWorkflowController::class, 'createStocktake']);
+            Route::post('/inventory/stocktakes/{id}/counts', [InventoryWorkflowController::class, 'recordStocktakeCounts']);
+            Route::post('/inventory/stocktakes/{id}/post', [InventoryWorkflowController::class, 'postStocktake']);
 
 
 
