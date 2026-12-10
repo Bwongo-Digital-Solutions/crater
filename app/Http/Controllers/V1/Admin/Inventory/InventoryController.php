@@ -30,16 +30,19 @@ class InventoryController extends Controller
         $companyId = $this->companyId($request);
 
         $trackedItems = Item::where('company_id', $companyId)->where('track_stock', true)->get();
+        $stockByItem = InventoryBatch::where('company_id', $companyId)
+            ->where(function ($query) {
+                $query->whereNull('expiry_date')
+                    ->orWhereDate('expiry_date', '>=', now()->toDateString());
+            })
+            ->select('item_id', DB::raw('SUM(quantity_on_hand) as on_hand'))
+            ->groupBy('item_id')
+            ->pluck('on_hand', 'item_id');
+
         $lowStock = [];
 
         foreach ($trackedItems as $item) {
-            $onHand = (float) InventoryBatch::where('company_id', $companyId)
-                ->where('item_id', $item->id)
-                ->where(function ($query) {
-                    $query->whereNull('expiry_date')
-                        ->orWhereDate('expiry_date', '>=', now()->toDateString());
-                })
-                ->sum('quantity_on_hand');
+            $onHand = (float) $stockByItem->get($item->id, 0);
 
             if ($onHand <= (float) $item->reorder_level) {
                 $lowStock[] = [
@@ -51,17 +54,16 @@ class InventoryController extends Controller
             }
         }
 
-        $batches = InventoryBatch::where('company_id', $companyId)->get();
-        $stockValue = $batches->sum(function ($batch) {
-            return (float) $batch->quantity_on_hand * (int) $batch->unit_cost;
-        });
+        $stockSummary = InventoryBatch::where('company_id', $companyId)
+            ->selectRaw('COUNT(*) as batch_count, COALESCE(SUM(quantity_on_hand), 0) as stock_units, COALESCE(SUM(quantity_on_hand * unit_cost), 0) as stock_value')
+            ->first();
 
         return response()->json([
             'tracked_items' => $trackedItems->count(),
             'warehouse_count' => InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->count(),
-            'batch_count' => $batches->count(),
-            'stock_units' => (float) $batches->sum('quantity_on_hand'),
-            'stock_value' => (int) round($stockValue),
+            'batch_count' => (int) $stockSummary->batch_count,
+            'stock_units' => (float) $stockSummary->stock_units,
+            'stock_value' => (int) round((float) $stockSummary->stock_value),
             'low_stock' => $lowStock,
             'expiring_batches' => InventoryBatch::with(['item', 'warehouse'])
                 ->where('company_id', $companyId)
