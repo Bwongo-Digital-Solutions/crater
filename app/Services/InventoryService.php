@@ -110,9 +110,58 @@ class InventoryService
         }
     }
 
+    public function adjustOut($companyId, $itemId, $warehouseId, $quantity, $userId, $referenceType = null, $referenceId = null, $notes = null, $type = 'stocktake_adjustment')
+    {
+        $remaining = round((float) $quantity, 3);
+        $batches = InventoryBatch::where('company_id', $companyId)
+            ->where('item_id', $itemId)
+            ->where('warehouse_id', $warehouseId)
+            ->where('quantity_on_hand', '>', 0)
+            ->orderByRaw('expiry_date IS NULL ASC')
+            ->orderBy('expiry_date')
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($batches as $batch) {
+            if ($remaining <= 0) {
+                break;
+            }
+            $take = min((float) $batch->quantity_on_hand, $remaining);
+            $batch->quantity_on_hand = round((float) $batch->quantity_on_hand - $take, 3);
+            $batch->save();
+            InventoryMovement::create([
+                'company_id' => $companyId, 'item_id' => $itemId,
+                'warehouse_id' => $warehouseId, 'batch_id' => $batch->id,
+                'type' => $type, 'direction' => 'OUT', 'quantity' => $take,
+                'reference_type' => $referenceType, 'reference_id' => $referenceId,
+                'notes' => $notes, 'created_by' => $userId,
+            ]);
+            $remaining = round($remaining - $take, 3);
+        }
+
+        if ($remaining > 0) {
+            throw ValidationException::withMessages([
+                'quantity' => ['The stocktake reduction exceeds the recorded on-hand quantity by '.$remaining.'.'],
+            ]);
+        }
+    }
+
     public function transfer(array $data, $userId)
     {
         return DB::transaction(function () use ($data, $userId) {
+            $transferId = DB::table('inventory_transfers')->insertGetId([
+                'company_id' => $data['company_id'], 'transfer_number' => 'TRF-TMP-'.uniqid(),
+                'item_id' => $data['item_id'], 'from_warehouse_id' => $data['from_warehouse_id'],
+                'to_warehouse_id' => $data['to_warehouse_id'], 'quantity' => $data['quantity'],
+                'status' => 'dispatched', 'notes' => $data['notes'] ?? null,
+                'created_by' => $userId, 'dispatched_at' => now(), 'received_at' => null,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $transferNumber = 'TRF-'.now()->format('Ymd').'-'.str_pad($transferId, 5, '0', STR_PAD_LEFT);
+            DB::table('inventory_transfers')->where('id', $transferId)->update(['transfer_number' => $transferNumber]);
+
             $remaining = round((float) $data['quantity'], 3);
             $batches = InventoryBatch::where('company_id', $data['company_id'])
                 ->where('item_id', $data['item_id'])
@@ -138,38 +187,19 @@ class InventoryService
                 $source->quantity_on_hand = round((float) $source->quantity_on_hand - $take, 3);
                 $source->save();
 
-                $destination = InventoryBatch::create([
+                InventoryMovement::create([
                     'company_id' => $data['company_id'],
                     'item_id' => $data['item_id'],
-                    'warehouse_id' => $data['to_warehouse_id'],
-                    'batch_number' => $source->batch_number,
-                    'received_at' => now()->toDateString(),
-                    'expiry_date' => $source->expiry_date,
-                    'quantity_received' => $take,
-                    'quantity_on_hand' => $take,
-                    'unit_cost' => $source->unit_cost,
-                    'supplier_name' => $source->supplier_name,
-                    'reference' => 'Transfer from warehouse '.$data['from_warehouse_id'],
+                    'warehouse_id' => $source->warehouse_id,
+                    'batch_id' => $source->id,
+                    'type' => 'transfer_out',
+                    'direction' => 'OUT',
+                    'quantity' => $take,
+                    'reference_type' => 'transfer',
+                    'reference_id' => $transferId,
+                    'notes' => $data['notes'] ?? null,
+                    'created_by' => $userId,
                 ]);
-
-                foreach ([
-                    [$source, 'transfer_out', 'OUT'],
-                    [$destination, 'transfer_in', 'IN'],
-                ] as $entry) {
-                    InventoryMovement::create([
-                        'company_id' => $data['company_id'],
-                        'item_id' => $data['item_id'],
-                        'warehouse_id' => $entry[0]->warehouse_id,
-                        'batch_id' => $entry[0]->id,
-                        'type' => $entry[1],
-                        'direction' => $entry[2],
-                        'quantity' => $take,
-                        'reference_type' => 'transfer',
-                        'reference_id' => null,
-                        'notes' => $data['notes'] ?? null,
-                        'created_by' => $userId,
-                    ]);
-                }
 
                 $remaining = round($remaining - $take, 3);
             }
@@ -179,6 +209,8 @@ class InventoryService
                     'quantity' => ['Insufficient unexpired stock in the source store. Short by '.$remaining.'.'],
                 ]);
             }
+
+            return DB::table('inventory_transfers')->where('id', $transferId)->first();
         });
     }
 
