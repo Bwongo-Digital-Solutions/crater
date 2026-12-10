@@ -73,7 +73,7 @@
           <label class="text-sm text-gray-600">Quantity
             <input v-model.number="receiveForm.quantity" type="number" min="0.001" step="0.001" required class="w-full mt-1 form-input" />
           </label>
-          <label class="text-sm text-gray-600">Unit cost (minor units)
+          <label class="text-sm text-gray-600">Unit cost (company currency)
             <input v-model.number="receiveForm.unit_cost" type="number" min="0" class="w-full mt-1 form-input" />
           </label>
           <label class="text-sm text-gray-600">Batch / lot number
@@ -181,7 +181,7 @@
         <p v-if="!(dashboard.low_stock || []).length" class="text-sm text-gray-500">No items below reorder level.</p>
       </BaseCard>
       <BaseCard class="p-5">
-        <h3 class="mb-4 text-base font-semibold text-gray-900">Expiring within 90 days</h3>
+        <h3 class="mb-4 text-base font-semibold text-gray-900">Expired / expiring within 90 days</h3>
         <div v-for="batch in dashboard.expiring_batches || []" :key="batch.id" class="flex justify-between py-2 text-sm border-b last:border-0">
           <span>{{ batch.item ? batch.item.name : 'Item' }} · {{ batch.batch_number || 'No batch' }}</span>
           <span class="font-semibold">{{ batch.expiry_date }}</span>
@@ -236,7 +236,7 @@ const summaryCards = computed(() => [
   { label: 'Active stores', value: dashboard.value.warehouse_count || 0 },
   { label: 'Stock batches', value: dashboard.value.batch_count || 0 },
   { label: 'Units on hand', value: dashboard.value.stock_units || 0 },
-  { label: 'Stock value (minor units)', value: dashboard.value.stock_value || 0 },
+  { label: 'Stock value (company currency)', value: dashboard.value.stock_value || 0 },
 ])
 
 onMounted(loadData)
