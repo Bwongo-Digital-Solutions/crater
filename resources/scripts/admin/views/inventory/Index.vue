@@ -21,7 +21,7 @@
     <div class="grid grid-cols-1 gap-5 mt-6 xl:grid-cols-2">
       <BaseCard class="p-5">
         <h3 class="mb-4 text-base font-semibold text-gray-900">Stores / stock locations</h3>
-        <form class="grid grid-cols-1 gap-3 sm:grid-cols-2" @submit.prevent="createWarehouse">
+        <form v-if="canManageInventory" class="grid grid-cols-1 gap-3 sm:grid-cols-2" @submit.prevent="createWarehouse">
           <label class="text-sm text-gray-600">Store name
             <input v-model="warehouseForm.name" required class="w-full mt-1 form-input" />
           </label>
@@ -55,7 +55,7 @@
         </div>
       </BaseCard>
 
-      <BaseCard class="p-5">
+      <BaseCard v-if="canManageInventory" class="p-5">
         <h3 class="mb-4 text-base font-semibold text-gray-900">Receive stock</h3>
         <form class="grid grid-cols-1 gap-3 sm:grid-cols-2" @submit.prevent="receiveStock">
           <label class="text-sm text-gray-600 sm:col-span-2">Stock-tracked item
@@ -89,7 +89,7 @@
         </form>
       </BaseCard>
 
-      <BaseCard class="p-5">
+      <BaseCard v-if="canManageInventory" class="p-5">
         <h3 class="mb-4 text-base font-semibold text-gray-900">Stock adjustment</h3>
         <form class="grid grid-cols-1 gap-3 sm:grid-cols-2" @submit.prevent="adjustStock">
           <label class="text-sm text-gray-600 sm:col-span-2">Item
@@ -120,7 +120,7 @@
         </form>
       </BaseCard>
 
-      <BaseCard class="p-5">
+      <BaseCard v-if="canManageInventory" class="p-5">
         <h3 class="mb-4 text-base font-semibold text-gray-900">Transfer between stores</h3>
         <form class="grid grid-cols-1 gap-3 sm:grid-cols-2" @submit.prevent="transferStock">
           <label class="text-sm text-gray-600 sm:col-span-2">Item
@@ -216,6 +216,10 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import axios from 'axios'
+import { useUserStore } from '@/scripts/admin/stores/user'
+
+const userStore = useUserStore()
+const canManageInventory = computed(() => userStore.hasAbilities('manage-inventory'))
 
 const dashboard = ref({})
 const warehouses = ref([])
