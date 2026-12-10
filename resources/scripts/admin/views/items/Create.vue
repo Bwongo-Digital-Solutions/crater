@@ -47,8 +47,7 @@
           <BaseInputGroup label="Track stock" :content-loading="isFetchingInitialData">
             <BaseCheckbox
               v-model="itemStore.currentItem.track_stock"
-              :content-loading="isFetchingInitialData"
-              variant="primary"
+              :disabled="isFetchingInitialData"
             />
           </BaseInputGroup>
 
