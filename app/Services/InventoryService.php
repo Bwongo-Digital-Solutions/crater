@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 class InventoryService
 {
-    public function receive(array $data, $userId)
+    public function receive(array $data, $userId, $movementType = 'receipt')
     {
         return DB::transaction(function () use ($data, $userId) {
             $batch = InventoryBatch::create([
@@ -28,7 +28,7 @@ class InventoryService
                 'reference' => $data['reference'] ?? null,
             ]);
 
-            $this->movement($batch, 'receipt', 'IN', $data['quantity'], $userId, $data['reference'] ?? null);
+            $this->recordMovement($batch, $movementType, 'IN', $data['quantity'], $userId, $data['reference'] ?? null);
 
             return $batch->load(['item', 'warehouse']);
         });
@@ -38,7 +38,22 @@ class InventoryService
     {
         $data['batch_number'] = $data['batch_number'] ?? null;
         $data['received_at'] = now()->toDateString();
-        return $this->receive($data, $userId);
+        return $this->receive($data, $userId, 'adjustment_in');
+    }
+
+    private function recordMovement(InventoryBatch $batch, $type, $direction, $quantity, $userId, $notes = null)
+    {
+        return InventoryMovement::create([
+            'company_id' => $batch->company_id,
+            'item_id' => $batch->item_id,
+            'warehouse_id' => $batch->warehouse_id,
+            'batch_id' => $batch->id,
+            'type' => $type,
+            'direction' => $direction,
+            'quantity' => $quantity,
+            'notes' => $notes,
+            'created_by' => $userId,
+        ]);
     }
 
     public function issue($companyId, $itemId, $warehouseId, $quantity, $type, $userId, $referenceType = null, $referenceId = null, $notes = null)
