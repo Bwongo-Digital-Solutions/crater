@@ -279,7 +279,6 @@ const tabs = [
   { id: 'warehouses', label: 'Warehouses' },
   { id: 'procurement', label: 'Procurement' },
   { id: 'requests', label: 'Department Requests' },
-  { id: 'requests', label: 'Department Requests' },
   { id: 'operations', label: 'Stock Operations' },
   { id: 'control', label: 'Stock Control' },
   { id: 'reports', label: 'Reports' },
