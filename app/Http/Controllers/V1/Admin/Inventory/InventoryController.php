@@ -35,7 +35,7 @@ class InventoryController extends Controller
                 $query->whereNull('expiry_date')
                     ->orWhereDate('expiry_date', '>=', now()->toDateString());
             })
-            ->select('item_id', DB::raw('SUM(quantity_on_hand) as on_hand'))
+            ->select(['item_id', DB::raw('SUM(quantity_on_hand) as on_hand')])
             ->groupBy('item_id')
             ->pluck('on_hand', 'item_id');
 
