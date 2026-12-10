@@ -474,7 +474,7 @@ async function returnStock() {
 }
 
 async function createStocktake() {
-  if (await submitRequest('/api/v1/inventory/stocktakes', { warehouse_id: stocktakeWarehouse }, 'Stocktake session created.')) stocktakeWarehouse.value = ''
+  if (await submitRequest('/api/v1/inventory/stocktakes', { warehouse_id: stocktakeWarehouse.value }, 'Stocktake session created.')) stocktakeWarehouse.value = ''
 }
 
 async function saveStocktakeCounts() {
