@@ -42,8 +42,7 @@ jobs:
           file: docker/Dockerfile.inventory
           push: true
           tags: |
-            ghcr.io/bwongo-digital-solutions/crater-php:1.0.0
-            ghcr.io/bwongo-digital-solutions/crater-php:1.0.0-uganda1
-            ghcr.io/bwongo-digital-solutions/crater-php:1.0.0-inventory-uganda1
+            ghcr.io/bwongo-digital-solutions/crater-php:1.0.0-uganda2
+            ghcr.io/bwongo-digital-solutions/crater-php:1.0.0-inventory-uganda2
           cache-from: type=gha
           cache-to: type=gha,mode=max
