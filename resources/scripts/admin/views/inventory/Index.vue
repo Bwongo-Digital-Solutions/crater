@@ -177,6 +177,10 @@
           <label class="text-sm text-gray-600">Batch / lot number<input v-model="receiveForm.batch_number" class="w-full mt-1 form-input" /></label>
           <label class="text-sm text-gray-600">Expiry date<input v-model="receiveForm.expiry_date" type="date" class="w-full mt-1 form-input" /></label>
           <label class="text-sm text-gray-600 sm:col-span-2">Supplier / source<input v-model="receiveForm.supplier_name" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm text-gray-600">Delivery note<input v-model="receiveForm.delivery_note_number" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm text-gray-600">Supplier invoice<input v-model="receiveForm.invoice_number" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm text-gray-600 sm:col-span-2">Inspection notes<input v-model="receiveForm.inspection_notes" class="w-full mt-1 form-input" /></label>
+
           <div class="sm:col-span-2 xl:col-span-4"><BaseButton type="submit" :loading="saving">Receive stock</BaseButton></div>
         </form>
       </BaseCard>
@@ -321,7 +325,7 @@ const tabs = [
 const message = ref('')
 
 const warehouseForm = reactive({ name: '', code: '', location: '', is_default: false })
-const receiveForm = reactive({ item_id: '', warehouse_id: '', quantity: 1, unit_cost: 0, batch_number: '', expiry_date: '', supplier_name: '' })
+const receiveForm = reactive({ item_id: '', warehouse_id: '', quantity: 1, unit_cost: 0, batch_number: '', expiry_date: '', supplier_name: '', delivery_note_number: '', invoice_number: '', inspection_notes: '' })
 const adjustForm = reactive({ item_id: '', warehouse_id: '', direction: 'IN', quantity: 1, reason: '' })
 const transferForm = reactive({ item_id: '', from_warehouse_id: '', to_warehouse_id: '', quantity: 1, notes: '' })
 const supplierForm = reactive({ name: '', code: '', contact_person: '', phone: '', email: '', address: '' })
@@ -397,8 +401,9 @@ async function createWarehouse() {
 }
 
 async function receiveStock() {
-  if (await submitRequest('/api/v1/inventory/receive', receiveForm, 'Stock received successfully.')) {
-    Object.assign(receiveForm, { item_id: '', warehouse_id: '', quantity: 1, unit_cost: 0, batch_number: '', expiry_date: '', supplier_name: '' })
+  const payload = { ...receiveForm }
+  if (await submitRequest('/api/v1/inventory/receive', payload, 'Stock received and GRN recorded.')) {
+    Object.assign(receiveForm, { item_id: '', warehouse_id: '', quantity: 1, unit_cost: 0, batch_number: '', expiry_date: '', supplier_name: '', delivery_note_number: '', invoice_number: '', inspection_notes: '' })
   }
 }
 
@@ -452,7 +457,14 @@ async function receivePurchaseOrder(order) {
   if (!quantity || quantity <= 0) return
   const accepted = Number(window.prompt('Accepted quantity after inspection', quantity))
   if (Number.isNaN(accepted) || accepted < 0 || accepted > quantity) return
-  await submitRequest('/api/v1/inventory/purchase-orders/' + order.id + '/receive', { warehouse_id: warehouseId, lines: [{ line_id: line.id, quantity, accepted_quantity: accepted }] }, 'Goods received and GRN created.')
+  const batchNumber = window.prompt('Batch / lot number (optional)', '') || null
+  const expiryDate = window.prompt('Expiry date YYYY-MM-DD (optional)', '') || null
+  const deliveryNote = window.prompt('Supplier delivery note number (optional)', '') || null
+  const supplierInvoice = window.prompt('Supplier invoice number (optional)', '') || null
+  await submitRequest('/api/v1/inventory/purchase-orders/' + order.id + '/receive', {
+    warehouse_id: warehouseId, delivery_note_number: deliveryNote, invoice_number: supplierInvoice,
+    lines: [{ line_id: line.id, quantity, accepted_quantity: accepted, batch_number: batchNumber, expiry_date: expiryDate }],
+  }, 'Goods received, inspected and GRN created.')
 }
 
 async function createRequisition() {
