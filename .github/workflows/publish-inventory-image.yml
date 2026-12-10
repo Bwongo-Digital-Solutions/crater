@@ -11,6 +11,7 @@ on:
       - 'resources/**'
       - 'routes/api.php'
       - 'docker/Dockerfile.inventory'
+      - '.dockerignore'
       - 'docker/uganda-overlay/**'
       - '.github/workflows/publish-inventory-image.yml'
   workflow_dispatch:
