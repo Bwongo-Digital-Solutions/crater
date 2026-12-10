@@ -263,21 +263,25 @@ async function submitRequest(url, payload, successMessage) {
     await axios.post(url, payload)
     message.value = successMessage
     await loadData()
+    return true
   } catch (error) {
     message.value = error.response?.data?.message || 'The inventory operation failed.'
+    return false
   } finally {
     saving.value = false
   }
 }
 
 async function createWarehouse() {
-  await submitRequest('/api/v1/inventory/warehouses', warehouseForm, 'Store created.')
-  Object.assign(warehouseForm, { name: '', code: '', location: '', is_default: false })
+  if (await submitRequest('/api/v1/inventory/warehouses', warehouseForm, 'Store created.')) {
+    Object.assign(warehouseForm, { name: '', code: '', location: '', is_default: false })
+  }
 }
 
 async function receiveStock() {
-  await submitRequest('/api/v1/inventory/receive', receiveForm, 'Stock received successfully.')
-  Object.assign(receiveForm, { item_id: '', warehouse_id: '', quantity: 1, unit_cost: 0, batch_number: '', expiry_date: '', supplier_name: '' })
+  if (await submitRequest('/api/v1/inventory/receive', receiveForm, 'Stock received successfully.')) {
+    Object.assign(receiveForm, { item_id: '', warehouse_id: '', quantity: 1, unit_cost: 0, batch_number: '', expiry_date: '', supplier_name: '' })
+  }
 }
 
 async function adjustStock() {
