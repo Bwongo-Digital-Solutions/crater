@@ -5,6 +5,7 @@ on:
     branches:
       - feature/inventory-stock-management
       - feature/inventory-workflows-tabs-prod
+      - feature/inventory-printing
     paths:
       - 'app/**'
       - 'config/**'
