@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/inventory-stock-management
+      - feature/inventory-workflows-tabs-prod
     paths:
       - 'app/**'
       - 'config/**'
@@ -28,6 +29,7 @@ jobs:
           set -e
           files="
           app/Http/Controllers/V1/Admin/Inventory/InventoryController.php
+          app/Http/Controllers/V1/Admin/Inventory/InventoryWorkflowController.php
           app/Http/Controllers/V1/Admin/Invoice/ChangeInvoiceStatusController.php
           app/Http/Controllers/V1/Admin/Invoice/InvoicesController.php
           app/Http/Requests/ItemsRequest.php
@@ -42,6 +44,7 @@ jobs:
           config/crater.php
           database/migrations/2026_12_10_000001_create_inventory_tables.php
           database/migrations/2026_12_10_000002_grant_inventory_permissions.php
+          database/migrations/2026_12_10_000003_create_inventory_workflows.php
           routes/api.php
           docker/uganda-overlay/app/Models/Company.php
           docker/uganda-overlay/app/Http/Requests/InvoicesRequest.php
