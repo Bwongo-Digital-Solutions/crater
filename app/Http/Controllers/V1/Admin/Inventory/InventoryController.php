@@ -173,7 +173,11 @@ class InventoryController extends Controller
             $query->where('warehouse_id', $request->warehouse_id);
         }
 
-        return response()->json($query->orderBy('expiry_date')->paginate(25));
+        $query->orderBy('expiry_date');
+
+        return $request->boolean('all')
+            ? response()->json(['data' => $query->get()])
+            : response()->json($query->paginate(25));
     }
 
     public function receive(Request $request, InventoryService $inventory)
@@ -318,15 +322,17 @@ class InventoryController extends Controller
     public function transfers(Request $request)
     {
         $this->guardInventory();
-        $transfers = DB::table('inventory_transfers as t')
+        $query = DB::table('inventory_transfers as t')
             ->join('items as i', 'i.id', '=', 't.item_id')
             ->join('inventory_warehouses as source', 'source.id', '=', 't.from_warehouse_id')
             ->join('inventory_warehouses as destination', 'destination.id', '=', 't.to_warehouse_id')
             ->where('t.company_id', $this->companyId($request))
             ->select('t.*', 'i.name as item_name', 'source.name as from_warehouse_name', 'destination.name as to_warehouse_name')
-            ->orderByDesc('t.id')->paginate(25);
+            ->orderByDesc('t.id');
 
-        return response()->json($transfers);
+        return $request->boolean('all')
+            ? response()->json(['data' => $query->get()])
+            : response()->json($query->paginate(25));
     }
 
     public function reports(Request $request)
@@ -369,11 +375,12 @@ class InventoryController extends Controller
     {
         $this->guardInventory();
 
-        $movements = InventoryMovement::with(['item', 'warehouse', 'batch', 'creator'])
+        $query = InventoryMovement::with(['item', 'warehouse', 'batch', 'creator'])
             ->where('company_id', $this->companyId($request))
-            ->latest()
-            ->paginate(50);
+            ->latest();
 
-        return response()->json($movements);
+        return $request->boolean('all')
+            ? response()->json(['data' => $query->get()])
+            : response()->json($query->paginate(50));
     }
 }
