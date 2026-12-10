@@ -279,6 +279,8 @@ Route::prefix('/v1')->group(function () {
             Route::post('/inventory/purchase-orders', [InventoryWorkflowController::class, 'storePurchaseOrder']);
             Route::post('/inventory/purchase-orders/{id}/approve', [InventoryWorkflowController::class, 'approvePurchaseOrder']);
             Route::post('/inventory/purchase-orders/{id}/receive', [InventoryWorkflowController::class, 'receivePurchaseOrder']);
+            Route::get('/inventory/goods-receipts', [InventoryWorkflowController::class, 'goodsReceipts']);
+            Route::post('/inventory/returns', [InventoryWorkflowController::class, 'returnStock']);
             Route::get('/inventory/requisitions', [InventoryWorkflowController::class, 'requisitions']);
             Route::post('/inventory/requisitions', [InventoryWorkflowController::class, 'storeRequisition']);
             Route::post('/inventory/requisitions/{id}/approve', [InventoryWorkflowController::class, 'approveRequisition']);
