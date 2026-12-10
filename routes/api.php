@@ -271,6 +271,22 @@ Route::prefix('/v1')->group(function () {
             Route::post('/inventory/transfer', [InventoryController::class, 'transfer']);
             Route::get('/inventory/movements', [InventoryController::class, 'movements']);
 
+            // Inventory procurement, requisitions and stocktaking workflows
+            Route::get('/inventory/suppliers', [InventoryWorkflowController::class, 'suppliers']);
+            Route::post('/inventory/suppliers', [InventoryWorkflowController::class, 'storeSupplier']);
+            Route::get('/inventory/purchase-orders', [InventoryWorkflowController::class, 'purchaseOrders']);
+            Route::post('/inventory/purchase-orders', [InventoryWorkflowController::class, 'storePurchaseOrder']);
+            Route::post('/inventory/purchase-orders/{id}/approve', [InventoryWorkflowController::class, 'approvePurchaseOrder']);
+            Route::post('/inventory/purchase-orders/{id}/receive', [InventoryWorkflowController::class, 'receivePurchaseOrder']);
+            Route::get('/inventory/requisitions', [InventoryWorkflowController::class, 'requisitions']);
+            Route::post('/inventory/requisitions', [InventoryWorkflowController::class, 'storeRequisition']);
+            Route::post('/inventory/requisitions/{id}/approve', [InventoryWorkflowController::class, 'approveRequisition']);
+            Route::post('/inventory/requisitions/{id}/fulfill', [InventoryWorkflowController::class, 'fulfillRequisition']);
+            Route::get('/inventory/stocktakes', [InventoryWorkflowController::class, 'stocktakes']);
+            Route::post('/inventory/stocktakes', [InventoryWorkflowController::class, 'createStocktake']);
+            Route::post('/inventory/stocktakes/{id}/counts', [InventoryWorkflowController::class, 'recordStocktakeCounts']);
+            Route::post('/inventory/stocktakes/{id}/post', [InventoryWorkflowController::class, 'postStocktake']);
+
 
 
             // Invoices
