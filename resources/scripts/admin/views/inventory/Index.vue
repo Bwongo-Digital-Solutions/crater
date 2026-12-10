@@ -72,8 +72,8 @@
           </form>
         </div>
         <div class="mt-5 overflow-x-auto">
-          <table class="w-full text-sm text-left"><thead><tr class="text-gray-500 border-b"><th class="py-2">Product</th><th>SKU</th><th>Stock tracking</th><th>Reorder level</th></tr></thead>
-            <tbody><tr v-for="item in items" :key="item.id" class="border-b last:border-0"><td class="py-2 font-medium">{{ item.name }}</td><td>{{ item.sku || '—' }}</td><td>{{ item.track_stock ? 'Enabled' : 'Disabled' }}</td><td>{{ item.reorder_level || 0 }}</td></tr>
+          <table class="w-full text-sm text-left"><thead><tr class="text-gray-500 border-b"><th class="py-2">Product</th><th>Barcode</th><th>Stock tracking</th><th>Reorder level</th></tr></thead>
+            <tbody><tr v-for="item in items" :key="item.id" class="border-b last:border-0"><td class="py-2 font-medium">{{ item.name }}</td><td>{{ item.barcode || '—' }}</td><td>{{ item.track_stock ? 'Enabled' : 'Disabled' }}</td><td>{{ item.reorder_level || 0 }}</td></tr>
               <tr v-if="!items.length"><td colspan="4" class="py-3 text-gray-500">No products found.</td></tr></tbody></table>
         </div>
       </BaseCard>
