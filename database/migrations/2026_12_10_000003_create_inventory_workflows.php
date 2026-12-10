@@ -23,6 +23,13 @@ class CreateInventoryWorkflows extends Migration
             $table->index(['company_id', 'is_active']);
         });
 
+        Schema::table('items', function (Blueprint $table) {
+            $table->decimal('max_stock_level', 15, 3)->default(0);
+            $table->decimal('safety_stock', 15, 3)->default(0);
+            $table->unsignedSmallInteger('lead_time_days')->default(0);
+            $table->string('barcode', 100)->nullable();
+        });
+
         Schema::create('inventory_purchase_orders', function (Blueprint $table) {
             $table->increments('id');
             $table->unsignedInteger('company_id');
@@ -148,6 +155,10 @@ class CreateInventoryWorkflows extends Migration
 
     public function down()
     {
+        Schema::table('items', function (Blueprint $table) {
+            $table->dropColumn(['max_stock_level', 'safety_stock', 'lead_time_days', 'barcode']);
+        });
+
         Schema::dropIfExists('inventory_stocktake_lines');
         Schema::dropIfExists('inventory_goods_receipt_lines');
         Schema::dropIfExists('inventory_goods_receipts');
