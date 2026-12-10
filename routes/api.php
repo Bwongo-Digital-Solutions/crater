@@ -272,6 +272,7 @@ Route::prefix('/v1')->group(function () {
             Route::post('/inventory/adjust', [InventoryController::class, 'adjust']);
             Route::post('/inventory/transfer', [InventoryController::class, 'transfer']);
             Route::get('/inventory/movements', [InventoryController::class, 'movements']);
+            Route::get('/inventory/reports', [InventoryController::class, 'reports']);
 
             // Inventory procurement, requisitions and stocktaking workflows
             Route::get('/inventory/suppliers', [InventoryWorkflowController::class, 'suppliers']);
