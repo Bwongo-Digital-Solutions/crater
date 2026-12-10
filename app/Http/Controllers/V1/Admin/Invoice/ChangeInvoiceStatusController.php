@@ -5,8 +5,8 @@ namespace Crater\Http\Controllers\V1\Admin\Invoice;
 use Crater\Http\Controllers\Controller;
 use Crater\Models\Invoice;
 use Crater\Services\InventoryService;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ChangeInvoiceStatusController extends Controller
 {
