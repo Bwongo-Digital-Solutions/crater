@@ -27,6 +27,8 @@ export const useItemStore = (useWindow = false) => {
         unit: null,
         taxes: [],
         tax_per_item: false,
+        track_stock: false,
+        reorder_level: 0,
       },
     }),
     getters: {
@@ -41,6 +43,8 @@ export const useItemStore = (useWindow = false) => {
           unit_id: '',
           unit: null,
           taxes: [],
+          track_stock: false,
+          reorder_level: 0,
         }
       },
       fetchItems(params) {
