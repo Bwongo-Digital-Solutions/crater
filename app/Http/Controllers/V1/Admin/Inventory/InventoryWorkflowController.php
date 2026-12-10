@@ -208,6 +208,13 @@ class InventoryWorkflowController extends Controller
         $companyId = $this->companyId($request);
         $item = Item::where('company_id', $companyId)->where('track_stock', true)->findOrFail($data['item_id']);
         InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->findOrFail($data['warehouse_id']);
+        if ($data['source'] === 'supplier') {
+            DB::transaction(function () use ($inventory, $companyId, $item, $data, $request) {
+                $inventory->issue($companyId, $item->id, $data['warehouse_id'], $data['quantity'], 'supplier_return', $request->user()->id, 'supplier_return', null, $data['reason']);
+            });
+            return response()->json(['success' => true, 'message' => 'Supplier return posted as an outbound stock movement.']);
+        }
+
         $batch = $inventory->receive([
             'company_id' => $companyId, 'item_id' => $item->id, 'warehouse_id' => $data['warehouse_id'],
             'quantity' => $data['quantity'], 'unit_cost' => $data['unit_cost'] ?? 0,
