@@ -82,16 +82,74 @@
       </BaseCard>
     </section>
 
-    <section v-else-if="activeTab === 'procurement'" class="mt-6">
+    <section v-else-if="activeTab === 'procurement'" class="mt-6 space-y-5">
+      <BaseCard v-if="canManageInventory" class="p-5">
+        <h3 class="mb-4 font-semibold">Register supplier</h3>
+        <form class="grid grid-cols-1 gap-3 sm:grid-cols-3" @submit.prevent="createSupplier">
+          <label class="text-sm">Supplier name<input v-model="supplierForm.name" required class="w-full mt-1 form-input" /></label>
+          <label class="text-sm">Contact person<input v-model="supplierForm.contact_person" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm">Phone<input v-model="supplierForm.phone" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm">Email<input v-model="supplierForm.email" type="email" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm">Supplier code<input v-model="supplierForm.code" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm">Address<input v-model="supplierForm.address" class="w-full mt-1 form-input" /></label>
+          <div class="sm:col-span-3"><BaseButton type="submit" :loading="saving">Save supplier</BaseButton></div>
+        </form>
+      </BaseCard>
       <BaseCard class="p-5">
-        <h3 class="text-base font-semibold text-gray-900">Procurement and receiving</h3>
-        <p class="mt-1 text-sm text-gray-500">Purchase requisitions, supplier purchase orders, delivery matching, inspection and Goods Received Notes.</p>
-        <div class="grid grid-cols-1 gap-4 mt-5 sm:grid-cols-3">
-          <div class="p-4 border rounded"><p class="font-medium">Suppliers</p><p class="mt-1 text-sm text-gray-500">Supplier records and purchasing contacts.</p></div>
-          <div class="p-4 border rounded"><p class="font-medium">Purchase orders</p><p class="mt-1 text-sm text-gray-500">Order quantities, prices and delivery status.</p></div>
-          <div class="p-4 border rounded"><p class="font-medium">Goods received notes</p><p class="mt-1 text-sm text-gray-500">Receive accepted quantities against deliveries.</p></div>
-        </div>
-        <p class="mt-4 text-sm text-amber-700">Procurement workflow screens and transactional endpoints are the next backend implementation stage; the existing direct receiving workflow remains available under Stock Operations.</p>
+        <h3 class="mb-3 font-semibold">Suppliers</h3>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">Supplier</th><th>Contact</th><th>Phone</th><th>Email</th></tr></thead><tbody>
+          <tr v-for="supplier in suppliers" :key="supplier.id" class="border-b"><td class="py-2">{{ supplier.name }}</td><td>{{ supplier.contact_person || '—' }}</td><td>{{ supplier.phone || '—' }}</td><td>{{ supplier.email || '—' }}</td></tr>
+          <tr v-if="!suppliers.length"><td colspan="4" class="py-3 text-gray-500">No suppliers registered.</td></tr>
+        </tbody></table></div>
+      </BaseCard>
+      <BaseCard v-if="canManageInventory" class="p-5">
+        <h3 class="mb-3 font-semibold">Create purchase order</h3>
+        <form class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="createPurchaseOrder">
+          <label class="text-sm">Supplier<select v-model="purchaseOrderForm.supplier_id" required class="w-full mt-1 form-select"><option value="">Select supplier</option><option v-for="supplier in suppliers" :key="supplier.id" :value="supplier.id">{{ supplier.name }}</option></select></label>
+          <label class="text-sm">Product<select v-model="purchaseOrderForm.item_id" required class="w-full mt-1 form-select"><option value="">Select product</option><option v-for="item in trackedItems" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+          <label class="text-sm">Quantity<input v-model.number="purchaseOrderForm.quantity_ordered" type="number" min="0.001" step="0.001" required class="w-full mt-1 form-input" /></label>
+          <label class="text-sm">Unit cost<input v-model.number="purchaseOrderForm.unit_cost" type="number" min="0" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm">Expected delivery<input v-model="purchaseOrderForm.expected_at" type="date" class="w-full mt-1 form-input" /></label>
+          <label class="text-sm xl:col-span-3">Notes<input v-model="purchaseOrderForm.notes" class="w-full mt-1 form-input" /></label>
+          <div class="sm:col-span-2 xl:col-span-4"><BaseButton type="submit" :loading="saving">Create draft purchase order</BaseButton></div>
+        </form>
+      </BaseCard>
+      <BaseCard class="p-5">
+        <h3 class="mb-3 font-semibold">Purchase orders</h3>
+        <div class="space-y-4"><div v-for="order in purchaseOrders" :key="order.id" class="p-3 border rounded">
+          <div class="flex flex-wrap items-center justify-between gap-2"><div><strong>{{ order.order_number }}</strong> · {{ order.supplier_name }} <span class="ml-2 text-xs uppercase text-gray-500">{{ order.status }}</span></div>
+            <div class="flex gap-2"><button v-if="canManageInventory && order.status === 'draft'" class="text-primary-600" @click="approvePurchaseOrder(order)">Approve</button><button v-if="canManageInventory && ['approved','partially_received'].includes(order.status)" class="text-primary-600" @click="receivePurchaseOrder(order)">Receive</button></div></div>
+          <div v-for="line in order.lines" :key="line.id" class="mt-2 text-sm text-gray-600">{{ line.item_name }} — ordered {{ line.quantity_ordered }}, received {{ line.quantity_received }}, unit cost {{ line.unit_cost }}</div>
+        </div><p v-if="!purchaseOrders.length" class="text-sm text-gray-500">No purchase orders yet.</p></div>
+      </BaseCard>
+      <BaseCard class="p-5">
+        <h3 class="mb-3 font-semibold">Goods received notes (GRNs)</h3>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">GRN</th><th>Purchase order</th><th>Warehouse</th><th>Delivery note</th><th>Date</th></tr></thead><tbody>
+          <tr v-for="grn in goodsReceipts" :key="grn.id" class="border-b"><td class="py-2">{{ grn.receipt_number }}</td><td>{{ grn.order_number || 'Direct receipt' }}</td><td>{{ grn.warehouse_name }}</td><td>{{ grn.delivery_note_number || '—' }}</td><td>{{ grn.created_at }}</td></tr>
+          <tr v-if="!goodsReceipts.length"><td colspan="5" class="py-3 text-gray-500">No GRNs recorded.</td></tr>
+        </tbody></table></div>
+      </BaseCard>
+    </section>
+
+    <section v-else-if="activeTab === 'requests'" class="mt-6 space-y-5">
+      <BaseCard class="p-5">
+        <h3 class="mb-3 font-semibold">Department stock requisition</h3>
+        <form class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="createRequisition">
+          <label class="text-sm">Department / requesting unit<input v-model="requisitionForm.department" required class="w-full mt-1 form-input" /></label>
+          <label class="text-sm">Issue-from store<select v-model="requisitionForm.warehouse_id" required class="w-full mt-1 form-select"><option value="">Select store</option><option v-for="warehouse in warehouses" :key="warehouse.id" :value="warehouse.id">{{ warehouse.name }}</option></select></label>
+          <label class="text-sm">Product<select v-model="requisitionForm.item_id" required class="w-full mt-1 form-select"><option value="">Select item</option><option v-for="item in trackedItems" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+          <label class="text-sm">Quantity<input v-model.number="requisitionForm.quantity_requested" type="number" min="0.001" step="0.001" required class="w-full mt-1 form-input" /></label>
+          <label class="text-sm sm:col-span-2 xl:col-span-4">Purpose<input v-model="requisitionForm.purpose" class="w-full mt-1 form-input" /></label>
+          <div class="sm:col-span-2 xl:col-span-4"><BaseButton type="submit" :loading="saving">Submit requisition</BaseButton></div>
+        </form>
+      </BaseCard>
+      <BaseCard class="p-5">
+        <h3 class="mb-3 font-semibold">Department requisitions</h3>
+        <div class="space-y-4"><div v-for="req in requisitions" :key="req.id" class="p-3 border rounded">
+          <div class="flex flex-wrap items-center justify-between gap-2"><div><strong>{{ req.request_number }}</strong> · {{ req.department }} <span class="ml-2 text-xs uppercase text-gray-500">{{ req.status }}</span></div>
+            <div class="flex gap-3"><button v-if="canManageInventory && req.status === 'submitted'" class="text-primary-600" @click="approveRequisition(req)">Approve</button><button v-if="canManageInventory && ['approved','partially_fulfilled'].includes(req.status)" class="text-primary-600" @click="fulfillRequisition(req)">Issue outstanding</button></div></div>
+          <div v-for="line in req.lines" :key="line.id" class="mt-2 text-sm text-gray-600">{{ line.item_name }} — requested {{ line.quantity_requested }}, issued {{ line.quantity_issued }}</div>
+        </div><p v-if="!requisitions.length" class="text-sm text-gray-500">No department requests yet.</p></div>
       </BaseCard>
     </section>
 
@@ -133,18 +191,46 @@
           </form>
         </BaseCard>
       </div>
+        <BaseCard v-if="canManageInventory" class="p-5">
+          <h3 class="mb-3 font-semibold">Return stock to store</h3>
+          <form class="grid grid-cols-1 gap-3 sm:grid-cols-2" @submit.prevent="returnStock">
+            <label class="text-sm">Item<select v-model="returnForm.item_id" required class="w-full mt-1 form-select"><option value="">Select item</option><option v-for="item in trackedItems" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+            <label class="text-sm">Destination store<select v-model="returnForm.warehouse_id" required class="w-full mt-1 form-select"><option value="">Select store</option><option v-for="warehouse in warehouses" :key="warehouse.id" :value="warehouse.id">{{ warehouse.name }}</option></select></label>
+            <label class="text-sm">Quantity<input v-model.number="returnForm.quantity" type="number" min="0.001" step="0.001" required class="w-full mt-1 form-input" /></label>
+            <label class="text-sm">Return source<select v-model="returnForm.source" class="w-full mt-1 form-select"><option value="department">Department</option><option value="patient">Patient</option><option value="supplier">Supplier</option></select></label>
+            <label class="text-sm">Batch number<input v-model="returnForm.batch_number" class="w-full mt-1 form-input" /></label>
+            <label class="text-sm">Expiry date<input v-model="returnForm.expiry_date" type="date" class="w-full mt-1 form-input" /></label>
+            <label class="text-sm sm:col-span-2">Reason<input v-model="returnForm.reason" required class="w-full mt-1 form-input" /></label>
+            <div class="sm:col-span-2"><BaseButton type="submit" :loading="saving">Record return</BaseButton></div>
+          </form>
+        </BaseCard>
     </section>
 
-    <section v-else-if="activeTab === 'control'" class="mt-6">
+    <section v-else-if="activeTab === 'control'" class="mt-6 space-y-5">
+      <BaseCard v-if="canManageInventory" class="p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-semibold">Physical stocktake</h3><p class="text-sm text-gray-500">Create a count session, enter physical counts, review variances and post approved adjustments.</p></div>
+          <form class="flex flex-wrap gap-2" @submit.prevent="createStocktake"><select v-model="stocktakeWarehouse" required class="form-select"><option value="">Select store</option><option v-for="warehouse in warehouses" :key="warehouse.id" :value="warehouse.id">{{ warehouse.name }}</option></select><BaseButton type="submit" :loading="saving">Start stocktake</BaseButton></form></div>
+      </BaseCard>
+      <BaseCard class="p-5">
+        <h3 class="mb-3 font-semibold">Stocktake sessions</h3>
+        <div class="space-y-3"><div v-for="session in stocktakes" :key="session.id" class="p-3 border rounded">
+          <div class="flex flex-wrap justify-between gap-2"><button class="font-medium text-primary-600" @click="selectedStocktake = session">{{ session.stocktake_number }}</button><span class="text-xs uppercase text-gray-500">{{ session.warehouse_name }} · {{ session.status }}</span></div>
+        </div><p v-if="!stocktakes.length" class="text-sm text-gray-500">No stocktake sessions.</p></div>
+      </BaseCard>
+      <BaseCard v-if="selectedStocktake" class="p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3"><h3 class="font-semibold">{{ selectedStocktake.stocktake_number }} — physical count</h3><span class="text-sm text-gray-500">{{ selectedStocktake.status }}</span></div>
+        <div class="mt-4 overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">Product</th><th>Expected</th><th>Counted quantity</th><th>Variance</th></tr></thead><tbody>
+          <tr v-for="line in selectedStocktake.lines" :key="line.id" class="border-b"><td class="py-2">{{ line.item_name }}</td><td>{{ line.expected_quantity }}</td><td><input v-if="selectedStocktake.status === 'counting'" v-model.number="line.counted_quantity" type="number" min="0" step="0.001" class="w-28 form-input" /><span v-else>{{ line.counted_quantity }}</span></td><td>{{ line.variance }}</td></tr>
+        </tbody></table></div>
+        <div class="flex gap-2 mt-4"><BaseButton v-if="canManageInventory && selectedStocktake.status === 'counting'" @click="saveStocktakeCounts">Save physical counts</BaseButton><BaseButton v-if="canManageInventory && selectedStocktake.status === 'counted'" @click="postStocktake">Approve and post variances</BaseButton></div>
+      </BaseCard>
       <BaseCard class="p-5">
         <h3 class="mb-4 text-base font-semibold text-gray-900">Batch and expiry control (FEFO)</h3>
         <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="text-gray-500 border-b"><th class="py-2">Item</th><th>Store</th><th>Batch</th><th>Received</th><th>Expiry</th><th>On hand</th><th>Unit cost</th></tr></thead>
           <tbody><tr v-for="batch in batches" :key="batch.id" class="border-b last:border-0"><td class="py-2 font-medium">{{ batch.item ? batch.item.name : '—' }}</td><td>{{ batch.warehouse ? batch.warehouse.name : '—' }}</td><td>{{ batch.batch_number || '—' }}</td><td>{{ batch.received_at || '—' }}</td><td>{{ batch.expiry_date || '—' }}</td><td>{{ batch.quantity_on_hand }}</td><td>{{ batch.unit_cost }}</td></tr>
             <tr v-if="!batches.length"><td colspan="7" class="py-3 text-gray-500">No stock batches recorded.</td></tr></tbody></table></div>
-        <p class="mt-4 text-sm text-gray-500">Issue allocation currently uses earliest expiry first and excludes expired batches. Stocktake sessions and approved variance posting are part of the next workflow stage.</p>
       </BaseCard>
     </section>
-
     <section v-else-if="activeTab === 'reports'" class="mt-6">
       <BaseCard class="p-5">
         <h3 class="mb-4 text-base font-semibold text-gray-900">Stock movement ledger</h3>
@@ -177,6 +263,13 @@ const warehouses = ref([])
 const items = ref([])
 const batches = ref([])
 const movements = ref([])
+const suppliers = ref([])
+const purchaseOrders = ref([])
+const goodsReceipts = ref([])
+const requisitions = ref([])
+const stocktakes = ref([])
+const selectedStocktake = ref(null)
+const stocktakeWarehouse = ref('')
 const saving = ref(false)
 const loading = ref(false)
 const activeTab = ref('dashboard')
@@ -185,6 +278,8 @@ const tabs = [
   { id: 'products', label: 'Products' },
   { id: 'warehouses', label: 'Warehouses' },
   { id: 'procurement', label: 'Procurement' },
+  { id: 'requests', label: 'Department Requests' },
+  { id: 'requests', label: 'Department Requests' },
   { id: 'operations', label: 'Stock Operations' },
   { id: 'control', label: 'Stock Control' },
   { id: 'reports', label: 'Reports' },
@@ -196,6 +291,10 @@ const warehouseForm = reactive({ name: '', code: '', location: '', is_default: f
 const receiveForm = reactive({ item_id: '', warehouse_id: '', quantity: 1, unit_cost: 0, batch_number: '', expiry_date: '', supplier_name: '' })
 const adjustForm = reactive({ item_id: '', warehouse_id: '', direction: 'IN', quantity: 1, reason: '' })
 const transferForm = reactive({ item_id: '', from_warehouse_id: '', to_warehouse_id: '', quantity: 1, notes: '' })
+const supplierForm = reactive({ name: '', code: '', contact_person: '', phone: '', email: '', address: '' })
+const purchaseOrderForm = reactive({ supplier_id: '', item_id: '', quantity_ordered: 1, unit_cost: 0, expected_at: '', notes: '' })
+const requisitionForm = reactive({ warehouse_id: '', department: '', item_id: '', quantity_requested: 1, purpose: '' })
+const returnForm = reactive({ item_id: '', warehouse_id: '', quantity: 1, source: 'department', batch_number: '', expiry_date: '', reason: '' })
 
 const trackedItems = computed(() => items.value.filter((item) => item.track_stock))
 const summaryCards = computed(() => [
@@ -211,18 +310,29 @@ onMounted(loadData)
 async function loadData() {
   loading.value = true
   try {
-  const [summary, storeResponse, itemResponse, batchResponse, movementResponse] = await Promise.all([
+  const [summary, storeResponse, itemResponse, batchResponse, movementResponse, supplierResponse, orderResponse, grnResponse, requisitionResponse, stocktakeResponse] = await Promise.all([
     axios.get('/api/v1/inventory/dashboard'),
     axios.get('/api/v1/inventory/warehouses'),
     axios.get('/api/v1/items', { params: { limit: 'all' } }),
     axios.get('/api/v1/inventory/batches'),
     axios.get('/api/v1/inventory/movements'),
+    axios.get('/api/v1/inventory/suppliers'),
+    axios.get('/api/v1/inventory/purchase-orders'),
+    axios.get('/api/v1/inventory/goods-receipts'),
+    axios.get('/api/v1/inventory/requisitions'),
+    axios.get('/api/v1/inventory/stocktakes'),
   ])
   dashboard.value = summary.data
   warehouses.value = storeResponse.data.data
   items.value = itemResponse.data.data
   batches.value = batchResponse.data.data
   movements.value = movementResponse.data.data
+  suppliers.value = supplierResponse.data.data
+  purchaseOrders.value = orderResponse.data.data
+  goodsReceipts.value = grnResponse.data.data
+  requisitions.value = requisitionResponse.data.data
+  stocktakes.value = stocktakeResponse.data.data
+  if (selectedStocktake.value) selectedStocktake.value = stocktakes.value.find((row) => row.id === selectedStocktake.value.id) || selectedStocktake.value
   } finally {
     loading.value = false
   }
@@ -262,5 +372,63 @@ async function adjustStock() {
 
 async function transferStock() {
   await submitRequest('/api/v1/inventory/transfer', transferForm, 'Stock transfer completed.')
+}
+
+async function createSupplier() {
+  if (await submitRequest('/api/v1/inventory/suppliers', supplierForm, 'Supplier saved.')) Object.assign(supplierForm, { name: '', code: '', contact_person: '', phone: '', email: '', address: '' })
+}
+
+async function createPurchaseOrder() {
+  const payload = { supplier_id: purchaseOrderForm.supplier_id, expected_at: purchaseOrderForm.expected_at || null, notes: purchaseOrderForm.notes, lines: [{ item_id: purchaseOrderForm.item_id, quantity_ordered: purchaseOrderForm.quantity_ordered, unit_cost: purchaseOrderForm.unit_cost }] }
+  if (await submitRequest('/api/v1/inventory/purchase-orders', payload, 'Draft purchase order created.')) Object.assign(purchaseOrderForm, { supplier_id: '', item_id: '', quantity_ordered: 1, unit_cost: 0, expected_at: '', notes: '' })
+}
+
+async function approvePurchaseOrder(order) {
+  if (await submitRequest('/api/v1/inventory/purchase-orders/' + order.id + '/approve', {}, 'Purchase order approved.')) await loadData()
+}
+
+async function receivePurchaseOrder(order) {
+  const warehouseId = warehouses.value.find((w) => w.is_default)?.id || warehouses.value[0]?.id
+  if (!warehouseId || !order.lines?.length) { message.value = 'Configure a warehouse and purchase order lines first.'; return }
+  const line = order.lines.find((row) => Number(row.quantity_received) < Number(row.quantity_ordered))
+  if (!line) return
+  const remaining = Number(line.quantity_ordered) - Number(line.quantity_received)
+  const quantity = Number(window.prompt('Quantity delivered for ' + line.item_name + ' (outstanding ' + remaining + ')', remaining))
+  if (!quantity || quantity <= 0) return
+  const accepted = Number(window.prompt('Accepted quantity after inspection', quantity))
+  if (Number.isNaN(accepted) || accepted < 0 || accepted > quantity) return
+  await submitRequest('/api/v1/inventory/purchase-orders/' + order.id + '/receive', { warehouse_id: warehouseId, lines: [{ line_id: line.id, quantity, accepted_quantity: accepted }] }, 'Goods received and GRN created.')
+}
+
+async function createRequisition() {
+  const payload = { warehouse_id: requisitionForm.warehouse_id, department: requisitionForm.department, purpose: requisitionForm.purpose, lines: [{ item_id: requisitionForm.item_id, quantity_requested: requisitionForm.quantity_requested }] }
+  if (await submitRequest('/api/v1/inventory/requisitions', payload, 'Department requisition submitted.')) Object.assign(requisitionForm, { warehouse_id: '', department: '', item_id: '', quantity_requested: 1, purpose: '' })
+}
+
+async function approveRequisition(req) {
+  await submitRequest('/api/v1/inventory/requisitions/' + req.id + '/approve', {}, 'Requisition approved.')
+}
+
+async function fulfillRequisition(req) {
+  const lines = req.lines.filter((line) => Number(line.quantity_issued) < Number(line.quantity_requested)).map((line) => ({ line_id: line.id, quantity: Number(line.quantity_requested) - Number(line.quantity_issued) }))
+  if (lines.length && await submitRequest('/api/v1/inventory/requisitions/' + req.id + '/fulfill', { lines }, 'Approved stock issued to department.')) await loadData()
+}
+
+async function returnStock() {
+  if (await submitRequest('/api/v1/inventory/returns', returnForm, 'Stock return recorded.')) Object.assign(returnForm, { item_id: '', warehouse_id: '', quantity: 1, source: 'department', batch_number: '', expiry_date: '', reason: '' })
+}
+
+async function createStocktake() {
+  if (await submitRequest('/api/v1/inventory/stocktakes', { warehouse_id: stocktakeWarehouse }, 'Stocktake session created.')) stocktakeWarehouse.value = ''
+}
+
+async function saveStocktakeCounts() {
+  const lines = selectedStocktake.value.lines.filter((line) => line.counted_quantity !== null && line.counted_quantity !== '').map((line) => ({ line_id: line.id, counted_quantity: Number(line.counted_quantity) }))
+  if (lines.length !== selectedStocktake.value.lines.length) { message.value = 'Enter a physical count for every line before saving.'; return }
+  if (await submitRequest('/api/v1/inventory/stocktakes/' + selectedStocktake.value.id + '/counts', { lines }, 'Physical counts saved.')) await loadData()
+}
+
+async function postStocktake() {
+  if (await submitRequest('/api/v1/inventory/stocktakes/' + selectedStocktake.value.id + '/post', {}, 'Stocktake variances posted to the stock ledger.')) await loadData()
 }
 </script>
