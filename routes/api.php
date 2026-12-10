@@ -40,6 +40,7 @@ use Crater\Http\Controllers\V1\Admin\General\SearchController;
 use Crater\Http\Controllers\V1\Admin\General\SearchUsersController;
 use Crater\Http\Controllers\V1\Admin\General\TimezonesController;
 use Crater\Http\Controllers\V1\Admin\Inventory\InventoryController;
+use Crater\Http\Controllers\V1\Admin\Inventory\InventoryWorkflowController;
 use Crater\Http\Controllers\V1\Admin\Invoice\ChangeInvoiceStatusController;
 use Crater\Http\Controllers\V1\Admin\Invoice\CloneInvoiceController;
 use Crater\Http\Controllers\V1\Admin\Invoice\InvoicesController;
