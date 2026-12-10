@@ -57,7 +57,7 @@ class InventoryService
         ]);
     }
 
-    public function issue($companyId, $itemId, $warehouseId, $quantity, $type, $userId, $referenceType = null, $referenceId = null, $notes = null)
+    public function issue($companyId, $itemId, $warehouseId, $quantity, $type, $userId, $referenceType = null, $referenceId = null, $notes = null, $type = 'stocktake_adjustment')
     {
         $remaining = round((float) $quantity, 3);
 
@@ -134,7 +134,7 @@ class InventoryService
             InventoryMovement::create([
                 'company_id' => $companyId, 'item_id' => $itemId,
                 'warehouse_id' => $warehouseId, 'batch_id' => $batch->id,
-                'type' => 'stocktake_adjustment', 'direction' => 'OUT', 'quantity' => $take,
+                'type' => $type, 'direction' => 'OUT', 'quantity' => $take,
                 'reference_type' => $referenceType, 'reference_id' => $referenceId,
                 'notes' => $notes, 'created_by' => $userId,
             ]);
