@@ -38,6 +38,7 @@ class InventoryService
     {
         $data['batch_number'] = $data['batch_number'] ?? null;
         $data['received_at'] = now()->toDateString();
+
         return $this->receive($data, $userId, 'adjustment_in');
     }
 
