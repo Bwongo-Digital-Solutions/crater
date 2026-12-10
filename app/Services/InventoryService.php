@@ -110,6 +110,44 @@ class InventoryService
         }
     }
 
+    public function adjustOut($companyId, $itemId, $warehouseId, $quantity, $userId, $referenceType = null, $referenceId = null, $notes = null)
+    {
+        $remaining = round((float) $quantity, 3);
+        $batches = InventoryBatch::where('company_id', $companyId)
+            ->where('item_id', $itemId)
+            ->where('warehouse_id', $warehouseId)
+            ->where('quantity_on_hand', '>', 0)
+            ->orderByRaw('expiry_date IS NULL ASC')
+            ->orderBy('expiry_date')
+            ->orderBy('received_at')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($batches as $batch) {
+            if ($remaining <= 0) {
+                break;
+            }
+            $take = min((float) $batch->quantity_on_hand, $remaining);
+            $batch->quantity_on_hand = round((float) $batch->quantity_on_hand - $take, 3);
+            $batch->save();
+            InventoryMovement::create([
+                'company_id' => $companyId, 'item_id' => $itemId,
+                'warehouse_id' => $warehouseId, 'batch_id' => $batch->id,
+                'type' => 'stocktake_adjustment', 'direction' => 'OUT', 'quantity' => $take,
+                'reference_type' => $referenceType, 'reference_id' => $referenceId,
+                'notes' => $notes, 'created_by' => $userId,
+            ]);
+            $remaining = round($remaining - $take, 3);
+        }
+
+        if ($remaining > 0) {
+            throw ValidationException::withMessages([
+                'quantity' => ['The stocktake reduction exceeds the recorded on-hand quantity by '.$remaining.'.'],
+            ]);
+        }
+    }
+
     public function transfer(array $data, $userId)
     {
         return DB::transaction(function () use ($data, $userId) {
