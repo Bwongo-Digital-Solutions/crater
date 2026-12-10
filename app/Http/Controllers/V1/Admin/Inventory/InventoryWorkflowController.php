@@ -209,7 +209,7 @@ class InventoryWorkflowController extends Controller
             'item_id' => 'required|integer', 'warehouse_id' => 'required|integer',
             'quantity' => 'required|numeric|min:0.001', 'batch_number' => 'nullable|string|max:100',
             'expiry_date' => 'nullable|date', 'unit_cost' => 'nullable|integer|min:0',
-            'source' => 'required|string|in:department,patient,supplier', 'reason' => 'required|string|max:255',
+            'source' => 'required|string|in:department,supplier', 'reason' => 'required|string|max:255',
         ]);
         $companyId = $this->companyId($request);
         $item = Item::where('company_id', $companyId)->where('track_stock', true)->findOrFail($data['item_id']);
