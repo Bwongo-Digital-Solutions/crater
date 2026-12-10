@@ -52,11 +52,12 @@ class InventoryWorkflowController extends Controller
     public function purchaseOrders(Request $request)
     {
         $this->authorizeInventory();
-        $orders = DB::table('inventory_purchase_orders as po')
+        $query = DB::table('inventory_purchase_orders as po')
             ->join('inventory_suppliers as s', 's.id', '=', 'po.supplier_id')
             ->where('po.company_id', $this->companyId($request))
             ->select('po.*', 's.name as supplier_name')
-            ->orderByDesc('po.id')->paginate(25);
+            ->orderByDesc('po.id');
+        $orders = $request->boolean('all') ? $query->get() : $query->paginate(25);
         foreach ($orders as $order) {
             $order->lines = DB::table('inventory_purchase_order_lines as l')
                 ->join('items as i', 'i.id', '=', 'l.item_id')
@@ -250,12 +251,13 @@ class InventoryWorkflowController extends Controller
     public function goodsReceipts(Request $request)
     {
         $this->authorizeInventory();
-        $rows = DB::table('inventory_goods_receipts as grn')
+        $query = DB::table('inventory_goods_receipts as grn')
             ->leftJoin('inventory_purchase_orders as po', 'po.id', '=', 'grn.purchase_order_id')
             ->join('inventory_warehouses as w', 'w.id', '=', 'grn.warehouse_id')
             ->where('grn.company_id', $this->companyId($request))
             ->select('grn.*', 'po.order_number', 'w.name as warehouse_name')
-            ->orderByDesc('grn.id')->paginate(25);
+            ->orderByDesc('grn.id');
+        $rows = $request->boolean('all') ? $query->get() : $query->paginate(25);
         foreach ($rows as $row) {
             $row->lines = DB::table('inventory_goods_receipt_lines as l')
                 ->join('items as i', 'i.id', '=', 'l.item_id')
@@ -299,7 +301,8 @@ class InventoryWorkflowController extends Controller
     public function requisitions(Request $request)
     {
         $this->authorizeInventory();
-        $rows = DB::table('inventory_requisitions as r')->where('r.company_id', $this->companyId($request))->orderByDesc('r.id')->paginate(25);
+        $query = DB::table('inventory_requisitions as r')->where('r.company_id', $this->companyId($request))->orderByDesc('r.id');
+        $rows = $request->boolean('all') ? $query->get() : $query->paginate(25);
         foreach ($rows as $row) {
             $row->lines = DB::table('inventory_requisition_lines as l')->join('items as i', 'i.id', '=', 'l.item_id')->where('l.requisition_id', $row->id)->select('l.*', 'i.name as item_name')->get();
         }
@@ -378,8 +381,9 @@ class InventoryWorkflowController extends Controller
     public function stocktakes(Request $request)
     {
         $this->authorizeInventory();
-        $rows = DB::table('inventory_stocktakes as s')->join('inventory_warehouses as w', 'w.id', '=', 's.warehouse_id')
-            ->where('s.company_id', $this->companyId($request))->select('s.*', 'w.name as warehouse_name')->orderByDesc('s.id')->paginate(25);
+        $query = DB::table('inventory_stocktakes as s')->join('inventory_warehouses as w', 'w.id', '=', 's.warehouse_id')
+            ->where('s.company_id', $this->companyId($request))->select('s.*', 'w.name as warehouse_name')->orderByDesc('s.id');
+        $rows = $request->boolean('all') ? $query->get() : $query->paginate(25);
         foreach ($rows as $row) {
             $row->lines = DB::table('inventory_stocktake_lines as l')->join('items as i', 'i.id', '=', 'l.item_id')->where('l.stocktake_id', $row->id)->select('l.*', 'i.name as item_name')->get();
         }
