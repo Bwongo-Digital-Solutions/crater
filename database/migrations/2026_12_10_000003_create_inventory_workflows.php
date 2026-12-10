@@ -68,6 +68,7 @@ class CreateInventoryWorkflows extends Migration
             $table->string('receipt_number', 60);
             $table->string('delivery_note_number', 100)->nullable();
             $table->string('invoice_number', 100)->nullable();
+            $table->string('supplier_name')->nullable();
             $table->string('status', 30)->default('posted');
             $table->text('notes')->nullable();
             $table->unsignedInteger('received_by')->nullable();
