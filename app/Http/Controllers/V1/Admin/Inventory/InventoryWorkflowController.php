@@ -119,9 +119,13 @@ class InventoryWorkflowController extends Controller
         $this->authorizeInventory(true);
         $data = $request->validate([
             'warehouse_id' => 'required|integer',
+            'delivery_note_number' => 'nullable|string|max:100',
+            'invoice_number' => 'nullable|string|max:100',
+            'notes' => 'nullable|string',
             'lines' => 'required|array|min:1',
             'lines.*.line_id' => 'required|integer',
             'lines.*.quantity' => 'required|numeric|min:0.001',
+            'lines.*.accepted_quantity' => 'nullable|numeric|min:0',
             'lines.*.batch_number' => 'nullable|string|max:100',
             'lines.*.expiry_date' => 'nullable|date|after_or_equal:today',
         ]);
@@ -130,19 +134,40 @@ class InventoryWorkflowController extends Controller
         DB::transaction(function () use ($id, $data, $companyId, $warehouse, $inventory, $request) {
             $order = DB::table('inventory_purchase_orders')->where('company_id', $companyId)->where('id', $id)->lockForUpdate()->first();
             abort_unless($order && in_array($order->status, ['approved', 'partially_received'], true), 422, 'Purchase order must be approved before receiving.');
+            $receiptId = DB::table('inventory_goods_receipts')->insertGetId([
+                'company_id' => $companyId, 'purchase_order_id' => $id, 'warehouse_id' => $warehouse->id,
+                'receipt_number' => 'GRN-TMP-'.uniqid(), 'delivery_note_number' => $data['delivery_note_number'] ?? null,
+                'invoice_number' => $data['invoice_number'] ?? null, 'status' => 'posted',
+                'notes' => $data['notes'] ?? null, 'received_by' => $request->user()->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $receiptNumber = 'GRN-'.now()->format('Ymd').'-'.str_pad($receiptId, 5, '0', STR_PAD_LEFT);
+            DB::table('inventory_goods_receipts')->where('id', $receiptId)->update(['receipt_number' => $receiptNumber]);
             foreach ($data['lines'] as $line) {
                 $poLine = DB::table('inventory_purchase_order_lines')->where('purchase_order_id', $id)->where('id', $line['line_id'])->lockForUpdate()->first();
                 abort_unless($poLine, 422, 'Purchase order line not found.');
                 $outstanding = round((float) $poLine->quantity_ordered - (float) $poLine->quantity_received, 3);
                 abort_unless((float) $line['quantity'] <= $outstanding, 422, 'Received quantity exceeds the outstanding order quantity.');
+                $accepted = array_key_exists('accepted_quantity', $line) ? (float) $line['accepted_quantity'] : (float) $line['quantity'];
+                abort_unless($accepted <= (float) $line['quantity'], 422, 'Accepted quantity cannot exceed delivered quantity.');
+                $rejected = round((float) $line['quantity'] - $accepted, 3);
                 $item = Item::where('company_id', $companyId)->where('id', $poLine->item_id)->firstOrFail();
-                $inventory->receive([
-                    'company_id' => $companyId, 'item_id' => $item->id, 'warehouse_id' => $warehouse->id,
-                    'quantity' => $line['quantity'], 'unit_cost' => $poLine->unit_cost,
+                if ($accepted > 0) {
+                    $inventory->receive([
+                        'company_id' => $companyId, 'item_id' => $item->id, 'warehouse_id' => $warehouse->id,
+                        'quantity' => $accepted, 'unit_cost' => $poLine->unit_cost,
+                        'batch_number' => $line['batch_number'] ?? null, 'expiry_date' => $line['expiry_date'] ?? null,
+                        'supplier_name' => DB::table('inventory_suppliers')->where('id', $order->supplier_id)->value('name'),
+                        'reference' => $receiptNumber,
+                    ], $request->user()->id, 'purchase_receipt');
+                }
+                DB::table('inventory_goods_receipt_lines')->insert([
+                    'goods_receipt_id' => $receiptId, 'item_id' => $item->id,
                     'batch_number' => $line['batch_number'] ?? null, 'expiry_date' => $line['expiry_date'] ?? null,
-                    'supplier_name' => DB::table('inventory_suppliers')->where('id', $order->supplier_id)->value('name'),
-                    'reference' => $order->order_number,
-                ], $request->user()->id, 'purchase_receipt');
+                    'quantity_delivered' => $line['quantity'], 'quantity_accepted' => $accepted,
+                    'quantity_rejected' => $rejected, 'unit_cost' => $poLine->unit_cost,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
                 DB::table('inventory_purchase_order_lines')->where('id', $poLine->id)->update([
                     'quantity_received' => DB::raw('quantity_received + '.(float) $line['quantity']), 'updated_at' => now(),
                 ]);
