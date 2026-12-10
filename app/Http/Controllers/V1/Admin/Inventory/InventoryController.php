@@ -43,13 +43,28 @@ class InventoryController extends Controller
 
         foreach ($trackedItems as $item) {
             $onHand = (float) $stockByItem->get($item->id, 0);
+            $onOrder = (float) DB::table('inventory_purchase_order_lines as l')
+                ->join('inventory_purchase_orders as po', 'po.id', '=', 'l.purchase_order_id')
+                ->where('po.company_id', $companyId)
+                ->whereIn('po.status', ['approved', 'partially_received'])
+                ->where('l.item_id', $item->id)
+                ->selectRaw('COALESCE(SUM(l.quantity_ordered - l.quantity_received), 0) as outstanding')
+                ->value('outstanding');
+            $reorderPoint = (float) $item->reorder_level + (float) $item->safety_stock;
 
-            if ($onHand <= (float) $item->reorder_level) {
+            if ($onHand + $onOrder <= $reorderPoint) {
+                $target = (float) $item->max_stock_level > 0 ? (float) $item->max_stock_level : $reorderPoint;
                 $lowStock[] = [
                     'item_id' => $item->id,
                     'name' => $item->name,
                     'on_hand' => $onHand,
+                    'on_order' => $onOrder,
                     'reorder_level' => (float) $item->reorder_level,
+                    'safety_stock' => (float) $item->safety_stock,
+                    'reorder_point' => $reorderPoint,
+                    'max_stock_level' => (float) $item->max_stock_level,
+                    'lead_time_days' => (int) $item->lead_time_days,
+                    'suggested_order_quantity' => max(0, round($target - $onHand - $onOrder, 3)),
                 ];
             }
         }
