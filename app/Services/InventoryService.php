@@ -151,6 +151,17 @@ class InventoryService
     public function transfer(array $data, $userId)
     {
         return DB::transaction(function () use ($data, $userId) {
+            $transferId = DB::table('inventory_transfers')->insertGetId([
+                'company_id' => $data['company_id'], 'transfer_number' => 'TRF-TMP-'.uniqid(),
+                'item_id' => $data['item_id'], 'from_warehouse_id' => $data['from_warehouse_id'],
+                'to_warehouse_id' => $data['to_warehouse_id'], 'quantity' => $data['quantity'],
+                'status' => 'completed', 'notes' => $data['notes'] ?? null,
+                'created_by' => $userId, 'dispatched_at' => now(), 'received_at' => now(),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $transferNumber = 'TRF-'.now()->format('Ymd').'-'.str_pad($transferId, 5, '0', STR_PAD_LEFT);
+            DB::table('inventory_transfers')->where('id', $transferId)->update(['transfer_number' => $transferNumber]);
+
             $remaining = round((float) $data['quantity'], 3);
             $batches = InventoryBatch::where('company_id', $data['company_id'])
                 ->where('item_id', $data['item_id'])
@@ -203,7 +214,7 @@ class InventoryService
                         'direction' => $entry[2],
                         'quantity' => $take,
                         'reference_type' => 'transfer',
-                        'reference_id' => null,
+                        'reference_id' => $transferId,
                         'notes' => $data['notes'] ?? null,
                         'created_by' => $userId,
                     ]);
@@ -217,6 +228,8 @@ class InventoryService
                     'quantity' => ['Insufficient unexpired stock in the source store. Short by '.$remaining.'.'],
                 ]);
             }
+
+            return DB::table('inventory_transfers')->where('id', $transferId)->first();
         });
     }
 
