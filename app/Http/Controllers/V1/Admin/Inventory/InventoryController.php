@@ -77,6 +77,7 @@ class InventoryController extends Controller
     public function warehouses(Request $request)
     {
         $this->guardInventory();
+
         return response()->json([
             'data' => InventoryWarehouse::where('company_id', $this->companyId($request))
                 ->orderByDesc('is_default')
