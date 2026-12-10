@@ -310,11 +310,47 @@ class InventoryController extends Controller
         return response()->json(['success' => true]);
     }
 
+    public function reports(Request $request)
+    {
+        $this->guardInventory();
+        $companyId = $this->companyId($request);
+
+        $valuation = InventoryBatch::with(['item', 'warehouse'])
+            ->where('company_id', $companyId)
+            ->select('item_id', 'warehouse_id', DB::raw('SUM(quantity_on_hand) as quantity_on_hand'), DB::raw('SUM(quantity_on_hand * unit_cost) as stock_value'))
+            ->groupBy('item_id', 'warehouse_id')
+            ->get();
+
+        $departmentConsumption = InventoryMovement::where('inventory_movements.company_id', $companyId)
+            ->where('inventory_movements.type', 'department_issue')
+            ->leftJoin('inventory_requisitions as r', function ($join) {
+                $join->on('r.id', '=', 'inventory_movements.reference_id')
+                    ->where('inventory_movements.reference_type', '=', 'requisition');
+            })
+            ->join('items as i', 'i.id', '=', 'inventory_movements.item_id')
+            ->select('r.department', 'i.name as item_name', DB::raw('SUM(inventory_movements.quantity) as quantity_issued'))
+            ->groupBy('r.department', 'i.name')
+            ->orderBy('r.department')
+            ->get();
+
+        $movementSummary = InventoryMovement::where('company_id', $companyId)
+            ->select('type', 'direction', DB::raw('COUNT(*) as transactions'), DB::raw('SUM(quantity) as quantity'))
+            ->groupBy('type', 'direction')
+            ->orderBy('type')
+            ->get();
+
+        return response()->json([
+            'stock_valuation' => $valuation,
+            'department_consumption' => $departmentConsumption,
+            'movement_summary' => $movementSummary,
+        ]);
+    }
+
     public function movements(Request $request)
     {
         $this->guardInventory();
 
-        $movements = InventoryMovement::with(['item', 'warehouse', 'batch'])
+        $movements = InventoryMovement::with(['item', 'warehouse', 'batch', 'creator'])
             ->where('company_id', $this->companyId($request))
             ->latest()
             ->paginate(50);
