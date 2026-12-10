@@ -6,6 +6,8 @@
         <BaseBreadcrumbItem title="Inventory" to="#" active />
       </BaseBreadcrumb>
       <template #actions>
+        <BaseButton variant="primary-outline" @click="printActiveSection">Print this section</BaseButton>
+        <BaseButton variant="primary-outline" @click="printAllTransactions">Print all transactions</BaseButton>
         <BaseButton variant="primary-outline" :loading="loading" @click="loadData">Refresh</BaseButton>
       </template>
     </BasePageHeader>
@@ -354,6 +356,206 @@ const summaryCards = computed(() => [
   { label: 'Transfers in transit', value: dashboard.value.in_transit_transfers || 0 },
 ])
 
+function printInventoryDocument(title, sections) {
+  const escapeHtml = (value) => String(value === null || value === undefined || value === '' ? '—' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;')
+  const printableSections = sections.filter((section) => section.rows && section.rows.length)
+  if (!printableSections.length) {
+    message.value = 'There is no data in this section to print.'
+    return
+  }
+  const content = printableSections.map((section) => {
+    const columns = section.columns || Object.keys(section.rows[0])
+    const heading = '<thead><tr>' + columns.map((column) => '<th>' + escapeHtml(section.labels?.[column] || column.replace(/_/g, ' ')) + '</th>').join('') + '</tr></thead>'
+    const body = '<tbody>' + section.rows.map((row) => '<tr>' + columns.map((column) => {
+      const value = row[column]
+      const display = value && typeof value === 'object' ? (value.name || value.label || JSON.stringify(value)) : value
+      return '<td>' + escapeHtml(display) + '</td>'
+    }).join('') + '</tr>').join('') + '</tbody>'
+    return '<section><h2>' + escapeHtml(section.title) + '</h2><table>' + heading + body + '</table></section>'
+  }).join('')
+  const popup = window.open('', '_blank', 'width=1100,height=800')
+  if (!popup) {
+    message.value = 'Allow pop-ups for this site to print inventory reports.'
+    return
+  }
+  popup.document.open()
+  popup.document.write('<!doctype html><html><head><title>' + escapeHtml(title) + '</title><meta charset="utf-8"><style>' +
+    'body{font:12px Arial,sans-serif;color:#111;padding:24px}h1{font-size:22px;margin:0 0 6px}h2{font-size:15px;margin:22px 0 8px}p.meta{color:#555;margin:0 0 18px}' +
+    'table{width:100%;border-collapse:collapse;margin-bottom:18px}th,td{border:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}th{background:#eee;text-transform:capitalize}' +
+    'tr{page-break-inside:avoid}section{page-break-inside:auto}.signatures{display:flex;gap:60px;margin-top:45px}.signatures span{width:30%;border-top:1px solid #555;padding-top:6px}' +
+    '@media print{body{padding:0}@page{size:auto;margin:14mm}}</style></head><body><h1>ClinicHIS — ' + escapeHtml(title) +
+    '</h1><p class="meta">Generated: ' + escapeHtml(new Date().toLocaleString()) + ' · Company inventory report</p>' + content +
+    '<div class="signatures"><span>Prepared by / Signature</span><span>Checked by / Signature</span><span>Approved by / Signature</span></div></body></html>')
+  popup.document.close()
+  popup.focus()
+  window.setTimeout(() => popup.print(), 350)
+}
+
+function movementPrintRows() {
+  return movements.value.map((row) => ({
+    date: row.created_at, item: row.item?.name, store: row.warehouse?.name,
+    movement: row.type, direction: row.direction, quantity: row.quantity,
+    batch: row.batch?.batch_number, reference: row.reference_id || row.notes,
+    recorded_by: row.creator?.name,
+  }))
+}
+
+function batchPrintRows() {
+  return batches.value.map((row) => ({
+    item: row.item?.name, store: row.warehouse?.name, batch: row.batch_number,
+    received: row.quantity_received, on_hand: row.quantity_on_hand,
+    unit_cost: row.unit_cost, received_at: row.received_at, expiry_date: row.expiry_date,
+    supplier: row.supplier_name, reference: row.reference,
+  }))
+}
+
+function purchaseOrderPrintRows() {
+  return purchaseOrders.value.map((row) => ({
+    order_number: row.order_number, supplier: row.supplier_name, status: row.status,
+    expected_at: row.expected_at, created_at: row.created_at, notes: row.notes,
+  }))
+}
+
+function purchaseOrderLinePrintRows() {
+  return purchaseOrders.value.flatMap((order) => (order.lines || []).map((line) => ({
+    order_number: order.order_number, supplier: order.supplier_name, item: line.item_name,
+    quantity_ordered: line.quantity_ordered, quantity_received: line.quantity_received,
+    unit_cost: line.unit_cost,
+  })))
+}
+
+function goodsReceiptPrintRows() {
+  return goodsReceipts.value.map((row) => ({
+    receipt_number: row.receipt_number, purchase_order: row.order_number || 'Direct receipt',
+    warehouse: row.warehouse_name, supplier: row.supplier_name,
+    delivery_note: row.delivery_note_number, invoice: row.invoice_number,
+    status: row.status, date: row.created_at,
+  }))
+}
+
+function goodsReceiptLinePrintRows() {
+  return goodsReceipts.value.flatMap((receipt) => (receipt.lines || []).map((line) => ({
+    receipt_number: receipt.receipt_number, item: line.item_name,
+    batch: line.batch_number, expiry_date: line.expiry_date,
+    delivered: line.quantity_delivered, accepted: line.quantity_accepted,
+    rejected: line.quantity_rejected, unit_cost: line.unit_cost,
+  })))
+}
+
+function requisitionPrintRows() {
+  return requisitions.value.map((row) => ({
+    request_number: row.request_number, department: row.department,
+    status: row.status, purpose: row.purpose, requested_by: row.requested_by,
+    created_at: row.created_at,
+  }))
+}
+
+function requisitionLinePrintRows() {
+  return requisitions.value.flatMap((request) => (request.lines || []).map((line) => ({
+    request_number: request.request_number, department: request.department,
+    item: line.item_name, requested: line.quantity_requested, issued: line.quantity_issued,
+  })))
+}
+
+function transferPrintRows() {
+  return transfers.value.map((row) => ({
+    transfer_number: row.transfer_number, item: row.item_name,
+    from_store: row.from_warehouse_name, to_store: row.to_warehouse_name,
+    quantity: row.quantity, status: row.status, dispatched_at: row.dispatched_at,
+    received_at: row.received_at, notes: row.notes,
+  }))
+}
+
+function stocktakePrintRows() {
+  return stocktakes.value.map((row) => ({
+    stocktake_number: row.stocktake_number, warehouse: row.warehouse_name,
+    status: row.status, notes: row.notes, created_at: row.created_at,
+    posted_at: row.posted_at,
+  }))
+}
+
+function stocktakeLinePrintRows() {
+  return stocktakes.value.flatMap((stocktake) => (stocktake.lines || []).map((line) => ({
+    stocktake_number: stocktake.stocktake_number, warehouse: stocktake.warehouse_name,
+    item: line.item_name, expected: line.expected_quantity,
+    counted: line.counted_quantity, variance: line.variance,
+  })))
+}
+
+function reportPrintSections() {
+  return [
+    { title: 'Stock valuation', rows: (reportData.value.stock_valuation || []).map((row) => ({
+      item: row.item?.name, store: row.warehouse?.name, quantity_on_hand: row.quantity_on_hand, stock_value: row.stock_value,
+    })) },
+    { title: 'Department consumption', rows: reportData.value.department_consumption || [] },
+    { title: 'Movement summary', rows: reportData.value.movement_summary || [] },
+    { title: 'Low stock and reorder recommendations', rows: dashboard.value.low_stock || [] },
+    { title: 'Expired and expiring batches', rows: (dashboard.value.expiring_batches || []).map((row) => ({
+      item: row.item?.name, batch: row.batch_number, expiry_date: row.expiry_date, quantity_on_hand: row.quantity_on_hand,
+    })) },
+    { title: 'Stock movement ledger', rows: movementPrintRows() },
+  ]
+}
+
+function printActiveSection() {
+  const sections = {
+    dashboard: [
+      { title: 'Inventory summary', rows: summaryCards.value.map((row) => ({ metric: row.label, value: row.value })) },
+      { title: 'Low stock alerts', rows: dashboard.value.low_stock || [] },
+      { title: 'Expiring batches', rows: (dashboard.value.expiring_batches || []).map((row) => ({ item: row.item?.name, batch: row.batch_number, expiry_date: row.expiry_date })) },
+    ],
+    products: [{ title: 'Product catalogue', rows: items.value.map((row) => ({ name: row.name, barcode: row.barcode, track_stock: row.track_stock ? 'Yes' : 'No', reorder_level: row.reorder_level })) }],
+    warehouses: [{ title: 'Warehouses and stock locations', rows: warehouses.value }],
+    procurement: [
+      { title: 'Suppliers', rows: suppliers.value },
+      { title: 'Purchase orders', rows: purchaseOrderPrintRows() },
+      { title: 'Purchase order lines', rows: purchaseOrderLinePrintRows() },
+      { title: 'Goods received notes', rows: goodsReceiptPrintRows() },
+      { title: 'Goods received lines', rows: goodsReceiptLinePrintRows() },
+    ],
+    requests: [
+      { title: 'Department requisitions', rows: requisitionPrintRows() },
+      { title: 'Requisition lines', rows: requisitionLinePrintRows() },
+    ],
+    operations: [
+      { title: 'Stock movement transactions (receipts, issues, adjustments, transfers and returns)', rows: movementPrintRows() },
+      { title: 'Inter-store transfers', rows: transferPrintRows() },
+      { title: 'Current stock batches', rows: batchPrintRows() },
+    ],
+    control: [
+      { title: 'Batch and expiry balances', rows: batchPrintRows() },
+      { title: 'Stocktake sessions', rows: stocktakePrintRows() },
+      { title: 'Stocktake counts and variances', rows: stocktakeLinePrintRows() },
+    ],
+    reports: reportPrintSections(),
+    settings: [
+      { title: 'Warehouses', rows: warehouses.value },
+      { title: 'Product stock settings', rows: items.value.map((row) => ({ name: row.name, track_stock: row.track_stock, barcode: row.barcode, reorder_level: row.reorder_level, safety_stock: row.safety_stock, max_stock_level: row.max_stock_level, lead_time_days: row.lead_time_days })) },
+    ],
+  }
+  printInventoryDocument(tabs.find((tab) => tab.id === activeTab.value)?.label || 'Inventory', sections[activeTab.value] || [])
+}
+
+function printAllTransactions() {
+  printInventoryDocument('All Inventory Transactions and Summary', [
+    { title: 'Inventory summary', rows: summaryCards.value.map((row) => ({ metric: row.label, value: row.value })) },
+    { title: 'Stock movement ledger — all transaction types', rows: movementPrintRows() },
+    { title: 'Purchase orders', rows: purchaseOrderPrintRows() },
+    { title: 'Purchase order lines', rows: purchaseOrderLinePrintRows() },
+    { title: 'Goods received notes', rows: goodsReceiptPrintRows() },
+    { title: 'Goods received lines', rows: goodsReceiptLinePrintRows() },
+    { title: 'Department requisitions', rows: requisitionPrintRows() },
+    { title: 'Requisition lines', rows: requisitionLinePrintRows() },
+    { title: 'Inter-store transfers', rows: transferPrintRows() },
+    { title: 'Stocktake sessions', rows: stocktakePrintRows() },
+    { title: 'Stocktake counts and variances', rows: stocktakeLinePrintRows() },
+    { title: 'Current batch balances and expiry', rows: batchPrintRows() },
+    ...reportPrintSections(),
+  ])
+}
+
 onMounted(loadData)
 
 async function loadData() {
@@ -363,15 +565,15 @@ async function loadData() {
     axios.get('/api/v1/inventory/dashboard'),
     axios.get('/api/v1/inventory/warehouses'),
     axios.get('/api/v1/items', { params: { limit: 'all' } }),
-    axios.get('/api/v1/inventory/batches'),
-    axios.get('/api/v1/inventory/movements'),
+    axios.get('/api/v1/inventory/batches', { params: { all: true } }),
+    axios.get('/api/v1/inventory/movements', { params: { all: true } }),
     axios.get('/api/v1/inventory/suppliers'),
-    axios.get('/api/v1/inventory/purchase-orders'),
-    axios.get('/api/v1/inventory/goods-receipts'),
-    axios.get('/api/v1/inventory/requisitions'),
-    axios.get('/api/v1/inventory/stocktakes'),
+    axios.get('/api/v1/inventory/purchase-orders', { params: { all: true } }),
+    axios.get('/api/v1/inventory/goods-receipts', { params: { all: true } }),
+    axios.get('/api/v1/inventory/requisitions', { params: { all: true } }),
+    axios.get('/api/v1/inventory/stocktakes', { params: { all: true } }),
     axios.get('/api/v1/inventory/reports'),
-    axios.get('/api/v1/inventory/transfers'),
+    axios.get('/api/v1/inventory/transfers', { params: { all: true } }),
   ])
   dashboard.value = summary.data
   warehouses.value = storeResponse.data.data
