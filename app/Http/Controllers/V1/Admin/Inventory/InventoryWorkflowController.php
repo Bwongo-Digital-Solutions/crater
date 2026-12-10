@@ -379,7 +379,7 @@ class InventoryWorkflowController extends Controller
                 if ($variance > 0) {
                     $inventory->adjustIn(['company_id' => $companyId, 'item_id' => $line->item_id, 'warehouse_id' => $session->warehouse_id, 'quantity' => $variance, 'reference' => 'Stocktake '.$session->stocktake_number], $request->user()->id);
                 } elseif ($variance < 0) {
-                    $inventory->issue($companyId, $line->item_id, $session->warehouse_id, abs($variance), 'stocktake_adjustment', $request->user()->id, 'stocktake', $id, 'Stocktake variance');
+                    $inventory->adjustOut($companyId, $line->item_id, $session->warehouse_id, abs($variance), $request->user()->id, 'stocktake', $id, 'Stocktake variance');
                 }
             }
             DB::table('inventory_stocktakes')->where('id', $id)->update(['status' => 'posted', 'approved_by' => $request->user()->id, 'approved_at' => now(), 'posted_at' => now(), 'updated_at' => now()]);
