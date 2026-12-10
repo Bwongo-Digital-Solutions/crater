@@ -137,9 +137,9 @@
       </BaseCard>
       <BaseCard class="p-5">
         <h3 class="mb-3 font-semibold">Goods received notes (GRNs)</h3>
-        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">GRN</th><th>Purchase order</th><th>Warehouse</th><th>Delivery note</th><th>Date</th></tr></thead><tbody>
-          <tr v-for="grn in goodsReceipts" :key="grn.id" class="border-b"><td class="py-2">{{ grn.receipt_number }}</td><td>{{ grn.order_number || 'Direct receipt' }}</td><td>{{ grn.warehouse_name }}</td><td>{{ grn.delivery_note_number || '—' }}</td><td>{{ grn.created_at }}</td></tr>
-          <tr v-if="!goodsReceipts.length"><td colspan="5" class="py-3 text-gray-500">No GRNs recorded.</td></tr>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">GRN</th><th>Purchase order</th><th>Warehouse</th><th>Supplier</th><th>Delivery note</th><th>Date</th></tr></thead><tbody>
+          <tr v-for="grn in goodsReceipts" :key="grn.id" class="border-b"><td class="py-2">{{ grn.receipt_number }}</td><td>{{ grn.order_number || 'Direct receipt' }}</td><td>{{ grn.warehouse_name }}</td><td>{{ grn.supplier_name || '—' }}</td><td>{{ grn.delivery_note_number || '—' }}</td><td>{{ grn.created_at }}</td></tr>
+          <tr v-if="!goodsReceipts.length"><td colspan="6" class="py-3 text-gray-500">No GRNs recorded.</td></tr>
         </tbody></table></div>
       </BaseCard>
     </section>
