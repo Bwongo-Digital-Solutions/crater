@@ -7,6 +7,7 @@ use Crater\Models\ExchangeRateProvider;
 use Crater\Models\Expense;
 use Crater\Models\Invoice;
 use Crater\Models\Item;
+use Crater\Models\InventoryWarehouse;
 use Crater\Models\Note;
 use Crater\Models\Payment;
 use Crater\Models\RecurringInvoice;
@@ -78,6 +79,21 @@ return [
             "depends_on" => [
                 'view-item',
             ]
+        ],
+
+        // Inventory
+        [
+            "name" => "view inventory",
+            "ability" => "view-inventory",
+            "model" => InventoryWarehouse::class,
+            'owner_only' => false,
+        ],
+        [
+            "name" => "manage inventory",
+            "ability" => "manage-inventory",
+            "model" => InventoryWarehouse::class,
+            'owner_only' => false,
+            "depends_on" => ['view-inventory'],
         ],
 
         // Tax Type
