@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/inventory-workflows-tabs-prod
+      - feature/inventory-printing
     paths:
       - 'resources/scripts/admin/views/inventory/**'
       - 'package.json'
