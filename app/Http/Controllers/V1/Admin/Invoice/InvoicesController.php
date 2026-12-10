@@ -119,11 +119,19 @@ class InvoicesController extends Controller
      * @param  \Illuminate\Http\Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function delete(DeleteInvoiceRequest $request)
+    public function delete(DeleteInvoiceRequest $request, InventoryService $inventory)
     {
         $this->authorize('delete multiple invoices');
 
-        Invoice::deleteInvoices($request->ids);
+        DB::transaction(function () use ($request, $inventory) {
+            $invoices = Invoice::whereCompany()->whereIn('invoices.id', $request->ids)->get();
+
+            foreach ($invoices as $invoice) {
+                $inventory->reverseInvoice($invoice, $request->user()->id);
+            }
+
+            Invoice::deleteInvoices($request->ids);
+        });
 
         return response()->json([
             'success' => true,
