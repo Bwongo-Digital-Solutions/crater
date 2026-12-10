@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/inventory-workflows-tabs-prod
+      - eron-prod
     paths:
       - 'app/**'
       - 'config/**'
@@ -43,6 +44,6 @@ jobs:
           context: .
           file: docker/Dockerfile.inventory
           push: true
-          tags: ghcr.io/bwongo-digital-solutions/crater-php:1.0.0-inventory-uganda3
+          tags: ghcr.io/bwongo-digital-solutions/crater-php:1.0.0-inventory-uganda4
           cache-from: type=gha
           cache-to: type=gha,mode=max
