@@ -155,8 +155,8 @@ class InventoryService
                 'company_id' => $data['company_id'], 'transfer_number' => 'TRF-TMP-'.uniqid(),
                 'item_id' => $data['item_id'], 'from_warehouse_id' => $data['from_warehouse_id'],
                 'to_warehouse_id' => $data['to_warehouse_id'], 'quantity' => $data['quantity'],
-                'status' => 'completed', 'notes' => $data['notes'] ?? null,
-                'created_by' => $userId, 'dispatched_at' => now(), 'received_at' => now(),
+                'status' => 'dispatched', 'notes' => $data['notes'] ?? null,
+                'created_by' => $userId, 'dispatched_at' => now(), 'received_at' => null,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
             $transferNumber = 'TRF-'.now()->format('Ymd').'-'.str_pad($transferId, 5, '0', STR_PAD_LEFT);
@@ -187,38 +187,19 @@ class InventoryService
                 $source->quantity_on_hand = round((float) $source->quantity_on_hand - $take, 3);
                 $source->save();
 
-                $destination = InventoryBatch::create([
+                InventoryMovement::create([
                     'company_id' => $data['company_id'],
                     'item_id' => $data['item_id'],
-                    'warehouse_id' => $data['to_warehouse_id'],
-                    'batch_number' => $source->batch_number,
-                    'received_at' => now()->toDateString(),
-                    'expiry_date' => $source->expiry_date,
-                    'quantity_received' => $take,
-                    'quantity_on_hand' => $take,
-                    'unit_cost' => $source->unit_cost,
-                    'supplier_name' => $source->supplier_name,
-                    'reference' => 'Transfer from warehouse '.$data['from_warehouse_id'],
+                    'warehouse_id' => $source->warehouse_id,
+                    'batch_id' => $source->id,
+                    'type' => 'transfer_out',
+                    'direction' => 'OUT',
+                    'quantity' => $take,
+                    'reference_type' => 'transfer',
+                    'reference_id' => $transferId,
+                    'notes' => $data['notes'] ?? null,
+                    'created_by' => $userId,
                 ]);
-
-                foreach ([
-                    [$source, 'transfer_out', 'OUT'],
-                    [$destination, 'transfer_in', 'IN'],
-                ] as $entry) {
-                    InventoryMovement::create([
-                        'company_id' => $data['company_id'],
-                        'item_id' => $data['item_id'],
-                        'warehouse_id' => $entry[0]->warehouse_id,
-                        'batch_id' => $entry[0]->id,
-                        'type' => $entry[1],
-                        'direction' => $entry[2],
-                        'quantity' => $take,
-                        'reference_type' => 'transfer',
-                        'reference_id' => $transferId,
-                        'notes' => $data['notes'] ?? null,
-                        'created_by' => $userId,
-                    ]);
-                }
 
                 $remaining = round($remaining - $take, 3);
             }
