@@ -245,11 +245,31 @@
       </BaseCard>
     </section>
     <section v-else-if="activeTab === 'reports'" class="mt-6">
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <BaseCard class="p-5">
+          <h3 class="mb-3 font-semibold">Inventory valuation by item and store</h3>
+          <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">Item</th><th>Store</th><th>Quantity</th><th>Value</th></tr></thead><tbody>
+            <tr v-for="row in reportData.stock_valuation || []" :key="row.item_id + '-' + row.warehouse_id" class="border-b"><td class="py-2">{{ row.item?.name || '—' }}</td><td>{{ row.warehouse?.name || '—' }}</td><td>{{ row.quantity_on_hand }}</td><td>{{ row.stock_value }}</td></tr>
+            <tr v-if="!(reportData.stock_valuation || []).length"><td colspan="4" class="py-3 text-gray-500">No valuation data.</td></tr>
+          </tbody></table></div>
+        </BaseCard>
+        <BaseCard class="p-5">
+          <h3 class="mb-3 font-semibold">Department consumption</h3>
+          <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">Department</th><th>Item</th><th>Quantity issued</th></tr></thead><tbody>
+            <tr v-for="row in reportData.department_consumption || []" :key="row.department + row.item_name" class="border-b"><td class="py-2">{{ row.department || '—' }}</td><td>{{ row.item_name }}</td><td>{{ row.quantity_issued }}</td></tr>
+            <tr v-if="!(reportData.department_consumption || []).length"><td colspan="3" class="py-3 text-gray-500">No department issues recorded.</td></tr>
+          </tbody></table></div>
+        </BaseCard>
+      </div>
+      <BaseCard class="p-5">
+        <h3 class="mb-3 font-semibold">Movement summary</h3>
+        <div class="flex flex-wrap gap-3"><div v-for="row in reportData.movement_summary || []" :key="row.type + row.direction" class="p-3 rounded bg-gray-50"><p class="text-xs text-gray-500">{{ row.type }} · {{ row.direction }}</p><p class="font-semibold">{{ row.quantity }} <span class="text-xs font-normal text-gray-500">({{ row.transactions }} transactions)</span></p></div></div>
+      </BaseCard>
       <BaseCard class="p-5">
         <h3 class="mb-4 text-base font-semibold text-gray-900">Stock movement ledger</h3>
-        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="text-gray-500 border-b"><th class="py-2">Date</th><th>Item</th><th>Store</th><th>Movement</th><th>Direction</th><th>Quantity</th><th>Reference / notes</th></tr></thead>
-          <tbody><tr v-for="movement in movements" :key="movement.id" class="border-b last:border-0"><td class="py-2">{{ movement.created_at }}</td><td>{{ movement.item ? movement.item.name : '—' }}</td><td>{{ movement.warehouse ? movement.warehouse.name : '—' }}</td><td>{{ movement.type }}</td><td>{{ movement.direction }}</td><td>{{ movement.quantity }}</td><td>{{ movement.notes || movement.reference_id || '—' }}</td></tr>
-            <tr v-if="!movements.length"><td colspan="7" class="py-3 text-gray-500">No movements recorded.</td></tr></tbody></table></div>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="text-gray-500 border-b"><th class="py-2">Date</th><th>Item</th><th>Store</th><th>Movement</th><th>Direction</th><th>Quantity</th><th>Reference / notes</th><th>Recorded by</th></tr></thead>
+          <tbody><tr v-for="movement in movements" :key="movement.id" class="border-b last:border-0"><td class="py-2">{{ movement.created_at }}</td><td>{{ movement.item ? movement.item.name : '—' }}</td><td>{{ movement.warehouse ? movement.warehouse.name : '—' }}</td><td>{{ movement.type }}</td><td>{{ movement.direction }}</td><td>{{ movement.quantity }}</td><td>{{ movement.notes || movement.reference_id || '—' }}</td><td>{{ movement.creator?.name || '—' }}</td></tr>
+            <tr v-if="!movements.length"><td colspan="8" class="py-3 text-gray-500">No movements recorded.</td></tr></tbody></table></div>
       </BaseCard>
     </section>
 
@@ -281,6 +301,7 @@ const purchaseOrders = ref([])
 const goodsReceipts = ref([])
 const requisitions = ref([])
 const stocktakes = ref([])
+const reportData = ref({ stock_valuation: [], department_consumption: [], movement_summary: [] })
 const selectedStocktake = ref(null)
 const stocktakeWarehouse = ref('')
 const saving = ref(false)
@@ -323,7 +344,7 @@ onMounted(loadData)
 async function loadData() {
   loading.value = true
   try {
-  const [summary, storeResponse, itemResponse, batchResponse, movementResponse, supplierResponse, orderResponse, grnResponse, requisitionResponse, stocktakeResponse] = await Promise.all([
+  const [summary, storeResponse, itemResponse, batchResponse, movementResponse, supplierResponse, orderResponse, grnResponse, requisitionResponse, stocktakeResponse, reportResponse] = await Promise.all([
     axios.get('/api/v1/inventory/dashboard'),
     axios.get('/api/v1/inventory/warehouses'),
     axios.get('/api/v1/items', { params: { limit: 'all' } }),
@@ -334,6 +355,7 @@ async function loadData() {
     axios.get('/api/v1/inventory/goods-receipts'),
     axios.get('/api/v1/inventory/requisitions'),
     axios.get('/api/v1/inventory/stocktakes'),
+    axios.get('/api/v1/inventory/reports'),
   ])
   dashboard.value = summary.data
   warehouses.value = storeResponse.data.data
@@ -345,6 +367,7 @@ async function loadData() {
   goodsReceipts.value = grnResponse.data.data
   requisitions.value = requisitionResponse.data.data
   stocktakes.value = stocktakeResponse.data.data
+  reportData.value = reportResponse.data
   if (selectedStocktake.value) selectedStocktake.value = stocktakes.value.find((row) => row.id === selectedStocktake.value.id) || selectedStocktake.value
   } finally {
     loading.value = false
