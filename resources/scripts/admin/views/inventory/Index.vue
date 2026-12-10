@@ -31,7 +31,7 @@
         <BaseCard class="p-5">
           <h3 class="mb-4 text-base font-semibold text-gray-900">Low stock alerts</h3>
           <div v-for="item in dashboard.low_stock || []" :key="item.item_id" class="flex justify-between py-2 text-sm border-b last:border-0">
-            <span>{{ item.name }}</span><span class="font-semibold">{{ item.on_hand }} / {{ item.reorder_level }}</span>
+            <span>{{ item.name }} <small class="text-gray-500">(on hand {{ item.on_hand }}, on order {{ item.on_order }})</small></span><span class="font-semibold">Order {{ item.suggested_order_quantity }}</span>
           </div>
           <p v-if="!(dashboard.low_stock || []).length" class="text-sm text-gray-500">No items below reorder level.</p>
         </BaseCard>
