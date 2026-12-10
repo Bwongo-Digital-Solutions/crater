@@ -214,7 +214,7 @@
             <label class="text-sm">Item<select v-model="returnForm.item_id" required class="w-full mt-1 form-select"><option value="">Select item</option><option v-for="item in trackedItems" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
             <label class="text-sm">Destination store<select v-model="returnForm.warehouse_id" required class="w-full mt-1 form-select"><option value="">Select store</option><option v-for="warehouse in warehouses" :key="warehouse.id" :value="warehouse.id">{{ warehouse.name }}</option></select></label>
             <label class="text-sm">Quantity<input v-model.number="returnForm.quantity" type="number" min="0.001" step="0.001" required class="w-full mt-1 form-input" /></label>
-            <label class="text-sm">Return source<select v-model="returnForm.source" class="w-full mt-1 form-select"><option value="department">Department</option><option value="patient">Patient</option><option value="supplier">Supplier</option></select></label>
+            <label class="text-sm">Return source<select v-model="returnForm.source" class="w-full mt-1 form-select"><option value="department">Department</option><option value="supplier">Supplier</option></select></label>
             <label class="text-sm">Batch number<input v-model="returnForm.batch_number" class="w-full mt-1 form-input" /></label>
             <label class="text-sm">Expiry date<input v-model="returnForm.expiry_date" type="date" class="w-full mt-1 form-input" /></label>
             <label class="text-sm sm:col-span-2">Reason<input v-model="returnForm.reason" required class="w-full mt-1 form-input" /></label>
