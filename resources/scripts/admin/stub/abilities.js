@@ -13,6 +13,10 @@ export default {
   EDIT_ITEM: 'edit-item',
   VIEW_ITEM: 'view-item',
 
+  // Inventory
+  VIEW_INVENTORY: 'view-inventory',
+  MANAGE_INVENTORY: 'manage-inventory',
+
   // Tax Types
   CREATE_TAX_TYPE: 'create-tax-type',
   DELETE_TAX_TYPE: 'delete-tax-type',
