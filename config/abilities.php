@@ -87,6 +87,7 @@ return [
             "ability" => "view-inventory",
             "model" => InventoryWarehouse::class,
             'owner_only' => false,
+            "depends_on" => ['view-item'],
         ],
         [
             "name" => "manage inventory",
