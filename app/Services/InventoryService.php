@@ -57,7 +57,7 @@ class InventoryService
         ]);
     }
 
-    public function issue($companyId, $itemId, $warehouseId, $quantity, $type, $userId, $referenceType = null, $referenceId = null, $notes = null, $type = 'stocktake_adjustment')
+    public function issue($companyId, $itemId, $warehouseId, $quantity, $type, $userId, $referenceType = null, $referenceId = null, $notes = null)
     {
         $remaining = round((float) $quantity, 3);
 
@@ -110,7 +110,7 @@ class InventoryService
         }
     }
 
-    public function adjustOut($companyId, $itemId, $warehouseId, $quantity, $userId, $referenceType = null, $referenceId = null, $notes = null)
+    public function adjustOut($companyId, $itemId, $warehouseId, $quantity, $userId, $referenceType = null, $referenceId = null, $notes = null, $type = 'stocktake_adjustment')
     {
         $remaining = round((float) $quantity, 3);
         $batches = InventoryBatch::where('company_id', $companyId)
