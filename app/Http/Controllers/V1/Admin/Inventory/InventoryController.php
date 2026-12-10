@@ -307,9 +307,23 @@ class InventoryController extends Controller
         InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->findOrFail($data['to_warehouse_id']);
 
         $data['company_id'] = $companyId;
-        $inventory->transfer($data, $request->user()->id);
+        $transfer = $inventory->transfer($data, $request->user()->id);
 
-        return response()->json(['success' => true]);
+        return response()->json(['data' => $transfer], 201);
+    }
+
+    public function transfers(Request $request)
+    {
+        $this->guardInventory();
+        $transfers = DB::table('inventory_transfers as t')
+            ->join('items as i', 'i.id', '=', 't.item_id')
+            ->join('inventory_warehouses as source', 'source.id', '=', 't.from_warehouse_id')
+            ->join('inventory_warehouses as destination', 'destination.id', '=', 't.to_warehouse_id')
+            ->where('t.company_id', $this->companyId($request))
+            ->select('t.*', 'i.name as item_name', 'source.name as from_warehouse_name', 'destination.name as to_warehouse_name')
+            ->orderByDesc('t.id')->paginate(25);
+
+        return response()->json($transfers);
     }
 
     public function reports(Request $request)
