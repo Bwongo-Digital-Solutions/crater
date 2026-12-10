@@ -1,0 +1,248 @@
+<?php
+
+namespace Crater\Http\Controllers\V1\Admin\Inventory;
+
+use Crater\Http\Controllers\Controller;
+use Crater\Models\InventoryBatch;
+use Crater\Models\InventoryMovement;
+use Crater\Models\InventoryWarehouse;
+use Crater\Models\Item;
+use Crater\Services\InventoryService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Silber\Bouncer\BouncerFacade;
+
+class InventoryController extends Controller
+{
+    private function guardInventory($ability = 'view-inventory')
+    {
+        abort_unless(BouncerFacade::can($ability), 403);
+    }
+
+    private function companyId(Request $request)
+    {
+        return (int) $request->header('company');
+    }
+
+    public function dashboard(Request $request)
+    {
+        $this->guardInventory();
+        $companyId = $this->companyId($request);
+
+        $trackedItems = Item::where('company_id', $companyId)->where('track_stock', true)->get();
+        $lowStock = [];
+
+        foreach ($trackedItems as $item) {
+            $onHand = (float) InventoryBatch::where('company_id', $companyId)
+                ->where('item_id', $item->id)
+                ->sum('quantity_on_hand');
+
+            if ($onHand <= (float) $item->reorder_level) {
+                $lowStock[] = [
+                    'item_id' => $item->id,
+                    'name' => $item->name,
+                    'on_hand' => $onHand,
+                    'reorder_level' => (float) $item->reorder_level,
+                ];
+            }
+        }
+
+        $batches = InventoryBatch::where('company_id', $companyId)->get();
+        $stockValue = $batches->sum(function ($batch) {
+            return (float) $batch->quantity_on_hand * (int) $batch->unit_cost;
+        });
+
+        return response()->json([
+            'tracked_items' => $trackedItems->count(),
+            'warehouse_count' => InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->count(),
+            'batch_count' => $batches->count(),
+            'stock_units' => (float) $batches->sum('quantity_on_hand'),
+            'stock_value' => (int) round($stockValue),
+            'low_stock' => $lowStock,
+            'expiring_batches' => InventoryBatch::with(['item', 'warehouse'])
+                ->where('company_id', $companyId)
+                ->whereNotNull('expiry_date')
+                ->whereDate('expiry_date', '<=', now()->addDays(90)->toDateString())
+                ->where('quantity_on_hand', '>', 0)
+                ->orderBy('expiry_date')
+                ->limit(100)
+                ->get(),
+        ]);
+    }
+
+    public function warehouses(Request $request)
+    {
+        $this->guardInventory();
+        return response()->json([
+            'data' => InventoryWarehouse::where('company_id', $this->companyId($request))
+                ->orderByDesc('is_default')
+                ->orderBy('name')
+                ->get(),
+        ]);
+    }
+
+    public function storeWarehouse(Request $request)
+    {
+        $this->guardInventory('manage-inventory');
+
+        $data = $request->validate([
+            'name' => 'required|string|max:150',
+            'code' => 'required|string|max:40',
+            'location' => 'nullable|string|max:255',
+            'is_default' => 'nullable|boolean',
+        ]);
+
+        $companyId = $this->companyId($request);
+
+        $warehouse = DB::transaction(function () use ($data, $companyId) {
+            if (! empty($data['is_default'])) {
+                InventoryWarehouse::where('company_id', $companyId)->update(['is_default' => false]);
+            }
+
+            return InventoryWarehouse::create([
+                'company_id' => $companyId,
+                'name' => $data['name'],
+                'code' => strtoupper($data['code']),
+                'location' => $data['location'] ?? null,
+                'is_default' => ! empty($data['is_default']),
+                'is_active' => true,
+            ]);
+        });
+
+        return response()->json(['data' => $warehouse], 201);
+    }
+
+    public function batches(Request $request)
+    {
+        $this->guardInventory();
+        $query = InventoryBatch::with(['item', 'warehouse'])
+            ->where('company_id', $this->companyId($request));
+
+        if ($request->filled('item_id')) {
+            $query->where('item_id', $request->item_id);
+        }
+        if ($request->filled('warehouse_id')) {
+            $query->where('warehouse_id', $request->warehouse_id);
+        }
+
+        return response()->json($query->orderBy('expiry_date')->paginate(25));
+    }
+
+    public function receive(Request $request, InventoryService $inventory)
+    {
+        $this->guardInventory('manage-inventory');
+
+        $data = $request->validate([
+            'item_id' => 'required|integer',
+            'warehouse_id' => 'required|integer',
+            'quantity' => 'required|numeric|min:0.001',
+            'unit_cost' => 'nullable|integer|min:0',
+            'batch_number' => 'nullable|string|max:100',
+            'expiry_date' => 'nullable|date',
+            'received_at' => 'nullable|date',
+            'supplier_name' => 'nullable|string|max:255',
+            'reference' => 'nullable|string|max:255',
+        ]);
+
+        $companyId = $this->companyId($request);
+        $item = Item::where('company_id', $companyId)->findOrFail($data['item_id']);
+        abort_unless($item->track_stock, 422, 'Enable stock tracking on this item first.');
+
+        $warehouse = InventoryWarehouse::where('company_id', $companyId)
+            ->where('is_active', true)
+            ->findOrFail($data['warehouse_id']);
+
+        $data['company_id'] = $companyId;
+        $batch = $inventory->receive($data, $request->user()->id);
+
+        return response()->json(['data' => $batch], 201);
+    }
+
+    public function adjust(Request $request, InventoryService $inventory)
+    {
+        $this->guardInventory('manage-inventory');
+
+        $data = $request->validate([
+            'item_id' => 'required|integer',
+            'warehouse_id' => 'required|integer',
+            'direction' => 'required|in:IN,OUT',
+            'quantity' => 'required|numeric|min:0.001',
+            'reason' => 'required|string|max:255',
+            'batch_number' => 'nullable|string|max:100',
+            'expiry_date' => 'nullable|date',
+            'unit_cost' => 'nullable|integer|min:0',
+        ]);
+
+        $companyId = $this->companyId($request);
+        $item = Item::where('company_id', $companyId)->findOrFail($data['item_id']);
+        abort_unless($item->track_stock, 422, 'Enable stock tracking on this item first.');
+
+        InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->findOrFail($data['warehouse_id']);
+
+        if ($data['direction'] === 'IN') {
+            $inventory->adjustIn([
+                'company_id' => $companyId,
+                'item_id' => $item->id,
+                'warehouse_id' => $data['warehouse_id'],
+                'quantity' => $data['quantity'],
+                'unit_cost' => $data['unit_cost'] ?? 0,
+                'batch_number' => $data['batch_number'] ?? null,
+                'expiry_date' => $data['expiry_date'] ?? null,
+                'reference' => 'Adjustment: '.$data['reason'],
+            ], $request->user()->id);
+        } else {
+            DB::transaction(function () use ($inventory, $data, $companyId, $request, $item) {
+                $inventory->issue(
+                    $companyId,
+                    $item->id,
+                    $data['warehouse_id'],
+                    $data['quantity'],
+                    'adjustment_out',
+                    $request->user()->id,
+                    'adjustment',
+                    null,
+                    $data['reason']
+                );
+            });
+        }
+
+        return response()->json(['success' => true]);
+    }
+
+    public function transfer(Request $request, InventoryService $inventory)
+    {
+        $this->guardInventory('manage-inventory');
+
+        $data = $request->validate([
+            'item_id' => 'required|integer',
+            'from_warehouse_id' => 'required|integer|different:to_warehouse_id',
+            'to_warehouse_id' => 'required|integer',
+            'quantity' => 'required|numeric|min:0.001',
+            'notes' => 'nullable|string|max:255',
+        ]);
+
+        $companyId = $this->companyId($request);
+        $item = Item::where('company_id', $companyId)->findOrFail($data['item_id']);
+        abort_unless($item->track_stock, 422, 'Enable stock tracking on this item first.');
+
+        InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->findOrFail($data['from_warehouse_id']);
+        InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->findOrFail($data['to_warehouse_id']);
+
+        $data['company_id'] = $companyId;
+        $inventory->transfer($data, $request->user()->id);
+
+        return response()->json(['success' => true]);
+    }
+
+    public function movements(Request $request)
+    {
+        $this->guardInventory();
+
+        $movements = InventoryMovement::with(['item', 'warehouse', 'batch'])
+            ->where('company_id', $this->companyId($request))
+            ->latest()
+            ->paginate(50);
+
+        return response()->json($movements);
+    }
+}
