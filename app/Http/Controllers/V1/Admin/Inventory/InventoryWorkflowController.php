@@ -3,6 +3,8 @@
 namespace Crater\Http\Controllers\V1\Admin\Inventory;
 
 use Crater\Http\Controllers\Controller;
+use Crater\Models\InventoryBatch;
+use Crater\Models\InventoryMovement;
 use Crater\Models\InventoryWarehouse;
 use Crater\Models\Item;
 use Crater\Services\InventoryService;
@@ -181,6 +183,68 @@ class InventoryWorkflowController extends Controller
         });
 
         return response()->json(['success' => true, 'message' => 'Purchase order receipt posted to stock.']);
+    }
+
+    public function receiveTransfer(Request $request, $id)
+    {
+        $this->authorizeInventory(true);
+        $companyId = $this->companyId($request);
+
+        DB::transaction(function () use ($id, $companyId, $request) {
+            $transfer = DB::table('inventory_transfers')
+                ->where('company_id', $companyId)
+                ->where('id', $id)
+                ->lockForUpdate()
+                ->first();
+            abort_unless($transfer && $transfer->status === 'dispatched', 422, 'Only dispatched transfers can be received.');
+
+            $outbound = InventoryMovement::where('company_id', $companyId)
+                ->where('reference_type', 'transfer')
+                ->where('reference_id', $transfer->id)
+                ->where('type', 'transfer_out')
+                ->where('direction', 'OUT')
+                ->get();
+
+            abort_unless($outbound->count() > 0, 422, 'No dispatched stock movements were found for this transfer.');
+
+            foreach ($outbound as $movement) {
+                $source = InventoryBatch::where('company_id', $companyId)->findOrFail($movement->batch_id);
+                $quantity = (float) $movement->quantity;
+                $destination = InventoryBatch::create([
+                    'company_id' => $companyId,
+                    'item_id' => $transfer->item_id,
+                    'warehouse_id' => $transfer->to_warehouse_id,
+                    'batch_number' => $source->batch_number,
+                    'received_at' => now()->toDateString(),
+                    'expiry_date' => $source->expiry_date,
+                    'quantity_received' => $quantity,
+                    'quantity_on_hand' => $quantity,
+                    'unit_cost' => $source->unit_cost,
+                    'supplier_name' => $source->supplier_name,
+                    'reference' => $transfer->transfer_number,
+                ]);
+
+                InventoryMovement::create([
+                    'company_id' => $companyId,
+                    'item_id' => $transfer->item_id,
+                    'warehouse_id' => $transfer->to_warehouse_id,
+                    'batch_id' => $destination->id,
+                    'type' => 'transfer_in',
+                    'direction' => 'IN',
+                    'quantity' => $quantity,
+                    'reference_type' => 'transfer',
+                    'reference_id' => $transfer->id,
+                    'notes' => $transfer->notes,
+                    'created_by' => $request->user()->id,
+                ]);
+            }
+
+            DB::table('inventory_transfers')->where('id', $transfer->id)->update([
+                'status' => 'received', 'received_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+
+        return response()->json(['success' => true, 'message' => 'Transfer received into the destination store.']);
     }
 
     public function goodsReceipts(Request $request)
