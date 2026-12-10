@@ -264,6 +264,7 @@ Route::prefix('/v1')->group(function () {
             Route::resource('units', UnitsController::class);
             // Inventory and stock management
             Route::get('/inventory/dashboard', [InventoryController::class, 'dashboard']);
+            Route::put('/inventory/items/{itemId}/settings', [InventoryController::class, 'updateItemSettings']);
             Route::get('/inventory/warehouses', [InventoryController::class, 'warehouses']);
             Route::post('/inventory/warehouses', [InventoryController::class, 'storeWarehouse']);
             Route::get('/inventory/batches', [InventoryController::class, 'batches']);
