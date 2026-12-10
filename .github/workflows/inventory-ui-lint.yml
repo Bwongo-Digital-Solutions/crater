@@ -1,0 +1,26 @@
+name: Inventory frontend lint
+
+on:
+  push:
+    branches:
+      - feature/inventory-workflows-tabs-prod
+    paths:
+      - 'resources/scripts/admin/views/inventory/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/inventory-ui-lint.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
