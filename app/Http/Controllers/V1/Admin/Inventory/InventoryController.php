@@ -21,6 +21,7 @@ class InventoryController extends Controller
 
     private function companyId(Request $request)
     {
+
         return (int) $request->header('company');
     }
 
@@ -228,6 +229,7 @@ class InventoryController extends Controller
                 'unit_cost' => $data['unit_cost'] ?? 0, 'inspection_notes' => $data['inspection_notes'] ?? null,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
+
             return $batch;
         });
 
