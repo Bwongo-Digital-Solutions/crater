@@ -36,6 +36,15 @@ class ItemsRequest extends FormRequest
             'description' => [
                 'nullable',
             ],
+            'track_stock' => [
+                'nullable',
+                'boolean',
+            ],
+            'reorder_level' => [
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
         ];
     }
 }

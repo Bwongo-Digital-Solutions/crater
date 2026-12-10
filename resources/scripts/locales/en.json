@@ -3,6 +3,7 @@
     "dashboard": "Dashboard",
     "customers": "Customers",
     "items": "Items",
+    "inventory": "Inventory",
     "invoices": "Invoices",
     "recurring-invoices": "Recurring Invoices",
     "expenses": "Expenses",

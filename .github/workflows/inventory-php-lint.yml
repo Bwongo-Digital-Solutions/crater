@@ -1,0 +1,53 @@
+name: Inventory PHP syntax
+
+on:
+  push:
+    branches:
+      - feature/inventory-stock-management
+    paths:
+      - 'app/**'
+      - 'config/**'
+      - 'database/migrations/**'
+      - 'routes/api.php'
+      - '.github/workflows/inventory-php-lint.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.0'
+      - name: Lint inventory and modified Crater PHP files
+        run: |
+          set -e
+          files="
+          app/Http/Controllers/V1/Admin/Inventory/InventoryController.php
+          app/Http/Controllers/V1/Admin/Invoice/ChangeInvoiceStatusController.php
+          app/Http/Controllers/V1/Admin/Invoice/InvoicesController.php
+          app/Http/Requests/ItemsRequest.php
+          app/Http/Resources/ItemResource.php
+          app/Models/Company.php
+          app/Models/InventoryBatch.php
+          app/Models/InventoryMovement.php
+          app/Models/InventoryWarehouse.php
+          app/Models/Item.php
+          app/Services/InventoryService.php
+          config/abilities.php
+          config/crater.php
+          database/migrations/2026_12_10_000001_create_inventory_tables.php
+          database/migrations/2026_12_10_000002_grant_inventory_permissions.php
+          routes/api.php
+          docker/uganda-overlay/app/Models/Company.php
+          docker/uganda-overlay/app/Http/Requests/InvoicesRequest.php
+          docker/uganda-overlay/app/Http/Requests/PaymentRequest.php
+          docker/uganda-overlay/database/seeders/CurrenciesTableSeeder.php
+          "
+          for file in $files; do
+            php -l "$file"
+          done

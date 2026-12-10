@@ -39,6 +39,7 @@ use Crater\Http\Controllers\V1\Admin\General\NumberPlaceholdersController;
 use Crater\Http\Controllers\V1\Admin\General\SearchController;
 use Crater\Http\Controllers\V1\Admin\General\SearchUsersController;
 use Crater\Http\Controllers\V1\Admin\General\TimezonesController;
+use Crater\Http\Controllers\V1\Admin\Inventory\InventoryController;
 use Crater\Http\Controllers\V1\Admin\Invoice\ChangeInvoiceStatusController;
 use Crater\Http\Controllers\V1\Admin\Invoice\CloneInvoiceController;
 use Crater\Http\Controllers\V1\Admin\Invoice\InvoicesController;
@@ -260,6 +261,16 @@ Route::prefix('/v1')->group(function () {
             Route::resource('items', ItemsController::class);
 
             Route::resource('units', UnitsController::class);
+            // Inventory and stock management
+            Route::get('/inventory/dashboard', [InventoryController::class, 'dashboard']);
+            Route::get('/inventory/warehouses', [InventoryController::class, 'warehouses']);
+            Route::post('/inventory/warehouses', [InventoryController::class, 'storeWarehouse']);
+            Route::get('/inventory/batches', [InventoryController::class, 'batches']);
+            Route::post('/inventory/receive', [InventoryController::class, 'receive']);
+            Route::post('/inventory/adjust', [InventoryController::class, 'adjust']);
+            Route::post('/inventory/transfer', [InventoryController::class, 'transfer']);
+            Route::get('/inventory/movements', [InventoryController::class, 'movements']);
+
 
 
             // Invoices

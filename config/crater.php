@@ -5,6 +5,7 @@ use Crater\Models\CustomField;
 use Crater\Models\Estimate;
 use Crater\Models\ExchangeRateProvider;
 use Crater\Models\Expense;
+use Crater\Models\InventoryWarehouse;
 use Crater\Models\Invoice;
 use Crater\Models\Item;
 use Crater\Models\Note;
@@ -310,6 +311,16 @@ return [
             'owner_only' => false,
             'ability' => 'view-item',
             'model' => Item::class
+        ],
+        [
+            'title' => 'navigation.inventory',
+            'group' => 1,
+            'link' => '/admin/inventory',
+            'icon' => 'ArchiveIcon',
+            'name' => 'Inventory',
+            'owner_only' => false,
+            'ability' => 'view-inventory',
+            'model' => InventoryWarehouse::class
         ],
         [
             'title' => 'navigation.estimates',
