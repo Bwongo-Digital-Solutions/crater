@@ -221,6 +221,13 @@
             <div class="sm:col-span-2"><BaseButton type="submit" :loading="saving">Record return</BaseButton></div>
           </form>
         </BaseCard>
+      <BaseCard class="p-5">
+        <h3 class="mb-3 font-semibold">Completed stock transfers</h3>
+        <div class="overflow-x-auto"><table class="w-full text-sm text-left"><thead><tr class="border-b text-gray-500"><th class="py-2">Reference</th><th>Item</th><th>From</th><th>To</th><th>Quantity</th><th>Status</th><th>Date</th></tr></thead><tbody>
+          <tr v-for="transfer in transfers" :key="transfer.id" class="border-b"><td class="py-2">{{ transfer.transfer_number }}</td><td>{{ transfer.item_name }}</td><td>{{ transfer.from_warehouse_name }}</td><td>{{ transfer.to_warehouse_name }}</td><td>{{ transfer.quantity }}</td><td>{{ transfer.status }}</td><td>{{ transfer.created_at }}</td></tr>
+          <tr v-if="!transfers.length"><td colspan="7" class="py-3 text-gray-500">No transfers recorded.</td></tr>
+        </tbody></table></div>
+      </BaseCard>
     </section>
 
     <section v-else-if="activeTab === 'control'" class="mt-6 space-y-5">
@@ -300,6 +307,7 @@ const warehouses = ref([])
 const items = ref([])
 const batches = ref([])
 const movements = ref([])
+const transfers = ref([])
 const suppliers = ref([])
 const purchaseOrders = ref([])
 const goodsReceipts = ref([])
@@ -348,7 +356,7 @@ onMounted(loadData)
 async function loadData() {
   loading.value = true
   try {
-  const [summary, storeResponse, itemResponse, batchResponse, movementResponse, supplierResponse, orderResponse, grnResponse, requisitionResponse, stocktakeResponse, reportResponse] = await Promise.all([
+  const [summary, storeResponse, itemResponse, batchResponse, movementResponse, supplierResponse, orderResponse, grnResponse, requisitionResponse, stocktakeResponse, reportResponse, transferResponse] = await Promise.all([
     axios.get('/api/v1/inventory/dashboard'),
     axios.get('/api/v1/inventory/warehouses'),
     axios.get('/api/v1/items', { params: { limit: 'all' } }),
@@ -360,6 +368,7 @@ async function loadData() {
     axios.get('/api/v1/inventory/requisitions'),
     axios.get('/api/v1/inventory/stocktakes'),
     axios.get('/api/v1/inventory/reports'),
+    axios.get('/api/v1/inventory/transfers'),
   ])
   dashboard.value = summary.data
   warehouses.value = storeResponse.data.data
@@ -372,6 +381,7 @@ async function loadData() {
   requisitions.value = requisitionResponse.data.data
   stocktakes.value = stocktakeResponse.data.data
   reportData.value = reportResponse.data
+  transfers.value = transferResponse.data.data
   if (selectedStocktake.value) selectedStocktake.value = stocktakes.value.find((row) => row.id === selectedStocktake.value.id) || selectedStocktake.value
   } finally {
     loading.value = false
