@@ -76,6 +76,9 @@ class InventoryController extends Controller
         return response()->json([
             'tracked_items' => $trackedItems->count(),
             'warehouse_count' => InventoryWarehouse::where('company_id', $companyId)->where('is_active', true)->count(),
+            'pending_requisitions' => DB::table('inventory_requisitions')->where('company_id', $companyId)->whereIn('status', ['submitted', 'approved', 'partially_fulfilled'])->count(),
+            'pending_purchase_orders' => DB::table('inventory_purchase_orders')->where('company_id', $companyId)->whereIn('status', ['draft', 'approved', 'partially_received'])->count(),
+            'in_transit_transfers' => DB::table('inventory_transfers')->where('company_id', $companyId)->where('status', 'dispatched')->count(),
             'batch_count' => (int) $stockSummary->batch_count,
             'stock_units' => (float) $stockSummary->stock_units,
             'stock_value' => (int) round((float) $stockSummary->stock_value),
