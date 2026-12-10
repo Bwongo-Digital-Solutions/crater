@@ -208,7 +208,8 @@ class InventoryController extends Controller
             $receiptId = DB::table('inventory_goods_receipts')->insertGetId([
                 'company_id' => $companyId, 'purchase_order_id' => null, 'warehouse_id' => $warehouse->id,
                 'receipt_number' => 'GRN-TMP-'.uniqid(), 'delivery_note_number' => $data['delivery_note_number'] ?? null,
-                'invoice_number' => $data['invoice_number'] ?? null, 'status' => 'posted',
+                'invoice_number' => $data['invoice_number'] ?? null,
+                'supplier_name' => $data['supplier_name'] ?? null, 'status' => 'posted',
                 'notes' => $data['inspection_notes'] ?? null, 'received_by' => $request->user()->id,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
